@@ -2,7 +2,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { takePendingDraft } from '@/lib/draftStore';
-import { getRecipe, saveRecipe } from '@/lib/db';
+import { addUserWord, getRecipe, getUserWords, saveRecipe } from '@/lib/db';
+import { applyFix, check, getDict, type Issue } from '@/lib/spell';
 import { stripMarker, toLines } from '@/lib/format';
 import { CATEGORIES, emptyDraft, type Recipe, type RecipeDraft } from '@/lib/types';
 import { Button, Chip, Field } from '@/ui/components';
@@ -18,6 +19,8 @@ export default function EditScreen() {
   const [vars, setVars] = useState<{ title: string; text: string }[]>([]);
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [spell, setSpell] = useState<{ field: string; label: string; issue: Issue }[] | null>(null);
+  const [spelling, setSpelling] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -35,6 +38,47 @@ export default function EditScreen() {
   if (!ready) return null;
   const set = <K extends keyof RecipeDraft>(k: K, v: RecipeDraft[K]) => setD((x) => ({ ...x, [k]: v }));
   const unclear = /\[unclear\]/i.test(`${d.title}\n${ing}\n${steps}\n${d.notes}`);
+
+  type FieldKey = string;
+  const fieldTexts = (): { key: FieldKey; label: string; text: string }[] => [
+    { key: 'title', label: 'Title', text: d.title },
+    { key: 'description', label: 'Description', text: d.description },
+    { key: 'ing', label: 'Ingredients', text: ing },
+    { key: 'steps', label: 'Directions', text: steps },
+    ...vars.map((v, i) => ({ key: `var${i}`, label: `Variation: ${v.title || i + 1}`, text: v.text })),
+    { key: 'notes', label: 'Notes', text: d.notes },
+  ];
+  const writeField = (key: FieldKey, text: string) => {
+    if (key === 'title') set('title', text);
+    else if (key === 'description') set('description', text);
+    else if (key === 'ing') setIng(text);
+    else if (key === 'steps') setSteps(text);
+    else if (key === 'notes') set('notes', text);
+    else if (key.startsWith('var')) setVars((x) => x.map((y, j) => (`var${j}` === key ? { ...y, text } : y)));
+  };
+  const runSpell = async (extra: string[] = []) => {
+    setSpelling(true);
+    await new Promise((r) => setTimeout(r, 30)); // let the "Checking" state paint first
+    try {
+      const dict = getDict([...(await getUserWords()), ...extra]);
+      const found = fieldTexts().flatMap((f) => check(f.text, dict).map((issue) => ({ field: f.key, label: f.label, issue })));
+      setSpell(found);
+    } catch (e) {
+      Alert.alert('Spell check failed', (e as Error).message);
+    } finally {
+      setSpelling(false);
+    }
+  };
+  const fixIssue = (field: FieldKey, issue: Issue, replacement: string) => {
+    const f = fieldTexts().find((x) => x.key === field);
+    if (!f) return;
+    writeField(field, applyFix(f.text, issue, replacement));
+    setSpell((list) => (list ? list.filter((x) => !(x.field === field && x.issue.start === issue.start)).map((x) => (x.field === field && x.issue.start > issue.start ? { ...x, issue: { ...x.issue, start: x.issue.start + replacement.length - (issue.end - issue.start), end: x.issue.end + replacement.length - (issue.end - issue.start) } } : x)) : list));
+  };
+  const keepWord = async (issue: Issue) => {
+    try { await addUserWord(issue.word); } catch { /* the word just stays flagged next time */ }
+    setSpell((list) => (list ? list.filter((x) => x.issue.word.toLowerCase() !== issue.word.toLowerCase()) : list));
+  };
 
   const save = async () => {
     if (!d.title.trim()) { Alert.alert('Add a title', 'Give the recipe a name first.'); return; }
@@ -81,6 +125,25 @@ export default function EditScreen() {
         <Button label="Add a variation" icon="add-circle-outline" kind="ghost" style={{ marginBottom: 20 }} onPress={() => setVars((x) => [...x, { title: '', text: '' }])} />
         <Field label="Notes" multiline value={d.notes} onChangeText={(v) => set('notes', v)} />
         <Field label="From (who gave you this recipe)" value={d.source} onChangeText={(v) => set('source', v)} />
+        <Button label="Check spelling" icon="text-outline" kind="ghost" onPress={() => runSpell()} busy={spelling} style={{ marginBottom: 12 }} />
+        {spell ? (
+          <View style={{ backgroundColor: C.sage, borderRadius: 14, padding: 12, marginBottom: 16 }}>
+            {spell.length === 0 ? (
+              <Text style={T.body}>No spelling mistakes found. ♥</Text>
+            ) : (
+              spell.map((x) => (
+                <View key={`${x.field}-${x.issue.start}`} style={{ marginBottom: 14 }}>
+                  <Text style={T.small}>{x.label}</Text>
+                  <Text style={[T.body, { marginBottom: 6 }]}>“{x.issue.word}” — did you mean:</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {x.issue.suggestions.map((sg) => <Chip key={sg} label={sg} onPress={() => fixIssue(x.field, x.issue, sg)} />)}
+                    <Chip label="It's right" onPress={() => keepWord(x.issue)} />
+                  </View>
+                </View>
+              ))
+            )}
+          </View>
+        ) : null}
         <Button label="Save recipe" icon="checkmark" onPress={save} busy={saving} />
       </ScrollView>
     </KeyboardAvoidingView>

@@ -88,3 +88,22 @@ export async function setFavorite(id: string, favorite: boolean): Promise<void> 
   const r = await getRecipe(id);
   if (r) await saveRecipe({ ...r, favorite });
 }
+
+/** Words the owner told the spell checker are fine (names, family spellings). */
+export async function getUserWords(): Promise<string[]> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key = 'user_words'");
+  try {
+    const v = row ? (JSON.parse(row.value) as unknown) : [];
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function addUserWord(word: string): Promise<void> {
+  const db = await getDb();
+  const words = new Set(await getUserWords());
+  words.add(word.toLowerCase());
+  await db.runAsync("INSERT OR REPLACE INTO meta (key, value) VALUES ('user_words', ?)", JSON.stringify([...words]));
+}

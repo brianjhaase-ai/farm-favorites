@@ -6,6 +6,7 @@ export const SCAN_MODEL = 'claude-sonnet-5-5';
 
 const PROMPT = `You are reading a photo of a recipe (handwritten, typed, or printed, such as a recipe card, notebook page or cookbook page).
 Transcribe it faithfully into JSON. Do not invent amounts or steps. If a word is unreadable, write [unclear].
+Fix plain spelling mistakes in ordinary words (e.g. "eggz" -> "eggs", "flowr" -> "flour"), but keep abbreviations, measurements and names exactly as written (T, t, c., tsp, brn, evoo, AP, family names).
 Return ONLY one JSON object with these keys:
 {"title": string, "description": string, "category": string, "servings": string, "prepTime": string, "cookTime": string,
  "ingredients": string[], "steps": string[], "variations": [{"title": string, "lines": string[]}], "notes": string, "source": string}
