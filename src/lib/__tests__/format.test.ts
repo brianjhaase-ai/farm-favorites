@@ -1,4 +1,4 @@
-import { prettyFractions, parseRecipeText, recipeToHtml, recipeToText, stripMarker, fileSafeName } from '../format';
+import { shareCaption, prettyFractions, parseRecipeText, recipeToHtml, recipeToText, stripMarker, fileSafeName } from '../format';
 
 const card = {
   title: 'Grandma <Pie>', description: 'Sweet.', category: 'Desserts', servings: '8', prepTime: '20 min', cookTime: '1 hr',
@@ -66,4 +66,10 @@ test('prettyFractions', () => {
   expect(prettyFractions('Bake at 350 for 1/2 hour')).toBe('Bake at 350 for ½ hour');
   expect(prettyFractions('10/12 slices')).toBe('10/12 slices');
   expect(prettyFractions('3/5 cup')).toBe('3/5 cup');
+});
+
+test('shareCaption names the recipe', () => {
+  expect(shareCaption('Servatii Butter Tea Cookies')).toBe("Here's the recipe for Servatii Butter Tea Cookies, from our family recipe box. Enjoy! ♥");
+  expect(shareCaption('  ')).toContain('a recipe');
+  expect(recipeToText({ ...card }).split('\n')[0]).toContain("Here's the recipe for Grandma <Pie>");
 });

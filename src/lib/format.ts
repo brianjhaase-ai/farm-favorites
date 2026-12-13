@@ -24,9 +24,15 @@ export function stripMarker(line: string): string {
   return line.replace(/^\s*(?:[-*•▪◦]|\d+[.)])\s+/, '').trim();
 }
 
+/** The words that travel with a shared picture or PDF. */
+export function shareCaption(title: string): string {
+  const t = title.trim();
+  return t ? `Here's the recipe for ${t}, from our family recipe box. Enjoy! ♥` : "Here's a recipe from our family recipe box. Enjoy! ♥";
+}
+
 /** Plain text for texting or email. Readable on any phone, no formatting needed. */
 export function recipeToText(r: Card): string {
-  const out: string[] = [r.title.toUpperCase()];
+  const out: string[] = [shareCaption(r.title), '', r.title.toUpperCase()];
   if (r.description) out.push(r.description);
   const meta = [
     r.category && r.category,
