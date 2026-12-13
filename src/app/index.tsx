@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { FlatList, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setPendingPhoto } from '@/lib/draftStore';
 import { backupReminderDue } from '@/lib/backup';
@@ -10,11 +10,11 @@ import { getBackupState, getMember, listRecipes, snoozeBackupReminder } from '@/
 import { authorsOf, type Member } from '@/lib/family';
 import { CATEGORIES, type Recipe } from '@/lib/types';
 import { Button, Chip } from '@/ui/components';
-import { Gingham } from '@/ui/Gingham';
 import { Text } from '@/ui/Text';
-import { C, S, T } from '@/ui/theme';
+import { S, useTheme } from '@/ui/theme';
 
 export default function Home() {
+  const { C, T } = useTheme();
   const insets = useSafeAreaInsets();
   const [recipes, setRecipes] = useState<Recipe[] | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -56,29 +56,29 @@ export default function Home() {
   const used = useMemo(() => CATEGORIES.filter((c) => (recipes ?? []).some((r) => r.category === c)), [recipes]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <Gingham height={Math.ceil((insets.top + 8) / 8) + 1} />
+    <View style={{ flex: 1, backgroundColor: C.page }}>
+      <View style={{ height: insets.top }} />
       <View style={{ height: 8 }} />
       <View style={{ paddingHorizontal: S.pad, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Ionicons name="heart" size={30} color={C.primary} />
+        <Image accessible={false} source={require('../../assets/brand/rabbit-mark.png')} style={{ width: 44, height: 24, tintColor: C.accent }} resizeMode="contain" />
         <View style={{ flex: 1 }}>
           <Text style={T.brand}>Family Favorites</Text>
           <Text style={[T.small, { marginTop: -2 }]}>Our family&apos;s recipe box</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => router.push('/settings')} hitSlop={12} style={{ padding: 6 }}>
-          <Ionicons name="settings-outline" size={26} color={C.primary} />
+          <Ionicons name="settings-outline" size={26} color={C.accent} />
         </Pressable>
       </View>
       <View style={{ paddingHorizontal: S.pad, paddingTop: 14 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.white, borderRadius: 999, borderWidth: 1, borderColor: C.edge, paddingHorizontal: 16 }}>
-          <Ionicons name="search" size={18} color={C.muted} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 999, borderWidth: 1, borderColor: C.border, paddingHorizontal: 16 }}>
+          <Ionicons name="search" size={18} color={C.textSecondary} />
           <TextInput
             accessibilityLabel="Search recipes"
             value={q}
             onChangeText={setQ}
-            placeholder="Search by name, ingredient or person"
-            placeholderTextColor={C.muted}
-            style={{ flex: 1, color: C.ink, fontSize: 18, paddingVertical: 12, paddingLeft: 8 }}
+            placeholder="Search recipes"
+            placeholderTextColor={C.textSecondary}
+            style={{ flex: 1, color: C.text, fontSize: 18, paddingVertical: 12, paddingLeft: 8 }}
           />
         </View>
       </View>
@@ -99,7 +99,7 @@ export default function Home() {
         </ScrollView>
       ) : null}
       {remind ? (
-        <View style={{ marginHorizontal: S.pad, marginBottom: 10, backgroundColor: C.sage, borderRadius: 14, padding: 12, gap: 8 }}>
+        <View style={{ marginHorizontal: S.pad, marginBottom: 10, backgroundColor: C.soft, borderRadius: 14, padding: 12, gap: 8 }}>
           <Text style={T.body}>It has been a while since your last backup. Save a copy so your recipes are safe if you lose or change your phone.</Text>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Button label="Back up now" icon="cloud-upload-outline" style={{ flex: 1 }} onPress={() => router.push('/settings')} />
@@ -109,24 +109,24 @@ export default function Home() {
       ) : null}
       {recipes === null ? null : recipes.length === 0 ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 }}>
-          <View style={{ width: 150, height: 150, borderRadius: 75, backgroundColor: C.sage, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="heart" size={86} color={C.primary} />
+          <View style={{ width: 150, height: 150, borderRadius: 75, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="heart" size={86} color={C.accent} />
           </View>
           <Text style={T.h2}>{loadError ? 'Could not open your recipes' : 'Your recipe box is empty'}</Text>
-          <Text style={[T.body, { textAlign: 'center', color: C.muted }]}>{loadError ? 'Your recipes are safe. Close and reopen the app to try again.' : 'Snap a photo of a handwritten card, paste a recipe, or type one in.'}</Text>
+          <Text style={[T.body, { textAlign: 'center', color: C.textSecondary }]}>{loadError ? 'Your recipes are safe. Close and reopen the app to try again.' : 'Snap a photo of a handwritten card, paste a recipe, or type one in.'}</Text>
         </View>
       ) : (
         <FlatList
           data={shown}
           keyExtractor={(r) => r.id}
           contentContainerStyle={{ paddingHorizontal: S.pad, paddingBottom: insets.bottom + 120, gap: 12 }}
-          ListEmptyComponent={<Text style={[T.body, { textAlign: 'center', marginTop: 40, color: C.muted }]}>No recipes match.</Text>}
+          ListEmptyComponent={<Text style={[T.body, { textAlign: 'center', marginTop: 40, color: C.textSecondary }]}>No recipes match.</Text>}
           renderItem={({ item }) => (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={item.title}
               onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: item.id } })}
-              style={({ pressed }) => ({ backgroundColor: C.white, borderRadius: S.radius, borderWidth: 1, borderColor: C.line, padding: 18, opacity: pressed ? 0.85 : 1 })}
+              style={({ pressed }) => ({ backgroundColor: C.surface, borderRadius: S.radius, borderWidth: 1, borderColor: C.decoration, padding: 18, opacity: pressed ? 0.85 : 1 })}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Text style={[T.h2, { flex: 1 }]} numberOfLines={2}>{item.title || 'Untitled'}</Text>
@@ -135,12 +135,12 @@ export default function Home() {
               <Text style={[T.small, { marginTop: 4 }]} numberOfLines={1}>
                 {[item.category, item.servings && `Serves ${item.servings}`, item.cookTime].filter(Boolean).join('  ·  ') || `${item.ingredients.length} ingredients`}
               </Text>
-              {item.authorName ? <Text style={[T.small, { marginTop: 2, color: C.primary, fontWeight: '600' }]}>Posted by {item.authorId === me?.id ? 'me' : item.authorName}</Text> : null}
+              {item.authorName ? <Text style={[T.small, { marginTop: 2, color: C.accent, fontWeight: '600' }]}>Posted by {item.authorId === me?.id ? 'me' : item.authorName}</Text> : null}
             </Pressable>
           )}
         />
       )}
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: S.pad, paddingBottom: insets.bottom + S.pad, backgroundColor: C.bg, flexDirection: 'row', gap: 10, borderTopWidth: 1, borderTopColor: C.line }}>
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: S.pad, paddingBottom: insets.bottom + S.pad, backgroundColor: C.page, flexDirection: 'row', gap: 10, borderTopWidth: 1, borderTopColor: C.decoration }}>
         <Button label="Scan or paste" icon="camera-outline" onPress={() => router.push('/scan')} style={{ flex: 1 }} />
         <Button label="Type" icon="create-outline" kind="ghost" onPress={() => router.push('/edit')} />
       </View>

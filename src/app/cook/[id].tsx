@@ -12,12 +12,13 @@ import { timerStore, useTimers } from '@/lib/timerRuntime';
 import type { Recipe } from '@/lib/types';
 import { Button, Chip } from '@/ui/components';
 import { Text } from '@/ui/Text';
-import { C, S, T } from '@/ui/theme';
+import { S, useTheme } from '@/ui/theme';
 
 const QUICK = [1, 5, 10, 15, 30];
 
 /** Cook mode: one big step at a time, the screen stays on, and timers are a tap away. */
 export default function CookMode() {
+  const { C, T } = useTheme();
   useKeepAwake();
   const { id, scale } = useLocalSearchParams<{ id: string; scale?: string }>();
   const insets = useSafeAreaInsets();
@@ -48,17 +49,17 @@ export default function CookMode() {
   const start = (label: string, seconds: number) => void timerStore.start(`${shown.title}: ${label}`, seconds);
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
+    <View style={{ flex: 1, backgroundColor: C.page }}>
       <View style={{ paddingHorizontal: S.pad, paddingTop: 4 }}>
         <Text style={T.eyebrow}>{shown.title}</Text>
         <View style={{ flexDirection: 'row', gap: 4, marginTop: 8 }}>
-          {steps.map((_, k) => <View key={k} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: k <= i ? C.primary : C.sage2 }} />)}
+          {steps.map((_, k) => <View key={k} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: k <= i ? C.accent : C.decoration }} />)}
         </View>
         <Text style={[T.small, { marginTop: 6 }]}>Step {i + 1} of {steps.length}{step.heading ? `  ·  ${step.heading}` : ''}</Text>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: S.pad, paddingBottom: 24, gap: 18 }}>
-        <Text style={{ fontSize: 28, lineHeight: 40, color: C.ink, fontWeight: '500' }} accessibilityRole="header">{prettyFractions(step.text)}</Text>
+        <Text style={{ fontSize: 28, lineHeight: 40, color: C.text, fontWeight: '600' }} accessibilityRole="header">{prettyFractions(step.text)}</Text>
         {times.length ? (
           <View style={{ gap: 8 }}>
             <Text style={T.eyebrow}>Start a timer</Text>
@@ -81,7 +82,7 @@ export default function CookMode() {
         ) : null}
       </ScrollView>
 
-      <View style={{ flexDirection: 'row', gap: 10, padding: S.pad, paddingBottom: insets.bottom + S.pad, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.bg }}>
+      <View style={{ flexDirection: 'row', gap: 10, padding: S.pad, paddingBottom: insets.bottom + S.pad, borderTopWidth: 1, borderTopColor: C.decoration, backgroundColor: C.page }}>
         <Button label="Back" icon="chevron-back" kind="ghost" disabled={i === 0} onPress={() => setI(Math.max(0, i - 1))} style={{ flex: 1 }} />
         <Button label="Ingredients" icon="list-outline" kind="ghost" onPress={() => setShowIng(true)} style={{ flex: 1.4 }} />
         <Button label={i >= steps.length - 1 ? 'Done' : 'Next'} icon={i >= steps.length - 1 ? 'checkmark' : 'chevron-forward'} onPress={() => (i >= steps.length - 1 ? router.back() : setI(i + 1))} style={{ flex: 1 }} />
@@ -89,11 +90,11 @@ export default function CookMode() {
 
       <Modal transparent animationType="slide" visible={showIng} onRequestClose={() => setShowIng(false)}>
         <Pressable accessibilityLabel="Close ingredients" style={{ flex: 1, backgroundColor: '#00000066' }} onPress={() => setShowIng(false)} />
-        <View style={{ backgroundColor: C.bg, maxHeight: '75%', borderTopLeftRadius: 22, borderTopRightRadius: 22 }}>
+        <View style={{ backgroundColor: C.page, maxHeight: '75%', borderTopLeftRadius: 22, borderTopRightRadius: 22 }}>
           <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 18 }}>
             <Text style={[T.h2, { marginBottom: 8 }]}>Ingredients</Text>
             {shown.ingredients.map((l, k) =>
-              isHeading(l) ? <Text key={k} style={[T.body, { fontWeight: '700', color: C.primary, marginTop: 8 }]}>{headingText(l)}</Text>
+              isHeading(l) ? <Text key={k} style={[T.body, { fontWeight: '700', color: C.accent, marginTop: 8 }]}>{headingText(l)}</Text>
                 : <Text key={k} style={[T.body, { fontSize: 19, marginVertical: 3 }]}>✦ {prettyFractions(l)}</Text>)}
             <Button label="Close" kind="ghost" onPress={() => setShowIng(false)} style={{ marginTop: 16 }} />
           </ScrollView>
@@ -104,15 +105,16 @@ export default function CookMode() {
 }
 
 function TimerRow({ t }: { t: Timer }) {
+  const { C, T } = useTheme();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const x = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(x); }, []);
   const left = Math.ceil((t.endsAt - now) / 1000);
   return (
-    <View style={{ backgroundColor: t.finished ? '#fde2dc' : C.white, borderRadius: 14, borderWidth: 1.5, borderColor: t.finished ? C.accent : C.line, padding: 12, gap: 8 }}>
+    <View style={{ backgroundColor: t.finished ? C.soft : C.surface, borderRadius: 14, borderWidth: t.finished ? 3 : 1.5, borderColor: t.finished ? C.accent : C.border, padding: 12, gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Ionicons name={t.finished ? 'notifications' : 'timer-outline'} size={26} color={t.finished ? C.accent : C.primary} />
+        <Ionicons name={t.finished ? 'notifications' : 'timer-outline'} size={26} color={t.finished ? C.accent : C.accent} />
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 26, fontWeight: '700', color: C.ink }}>{t.finished ? 'Time is up!' : formatClock(left)}</Text>
+          <Text style={{ fontSize: 26, fontWeight: '700', color: C.text }}>{t.finished ? 'Time is up!' : formatClock(left)}</Text>
           <Text style={T.small} numberOfLines={1}>{t.label}</Text>
         </View>
       </View>

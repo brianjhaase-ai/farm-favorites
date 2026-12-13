@@ -3,7 +3,7 @@ import React from 'react';
 import { Modal, Platform, Pressable, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Text';
-import { C, T } from './theme';
+import { useTheme } from './theme';
 
 export type ShareKind = 'image' | 'pdf' | 'text';
 
@@ -18,19 +18,20 @@ export function ShareSheet({ visible, onClose, onPick, hasHandwriting, withHandw
   visible: boolean; onClose: () => void; onPick: (k: ShareKind) => void;
   hasHandwriting?: boolean; withHandwriting?: boolean; onToggleHandwriting?: (v: boolean) => void;
 }) {
+  const { C, T } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <Modal transparent animationType="slide" visible={visible} onRequestClose={onClose}>
       <Pressable accessibilityLabel="Close share options" style={{ flex: 1, backgroundColor: '#00000066' }} onPress={onClose} />
-      <View style={{ backgroundColor: C.bg, padding: 18, paddingBottom: insets.bottom + 18, borderTopLeftRadius: 22, borderTopRightRadius: 22 }}>
+      <View style={{ backgroundColor: C.page, padding: 18, paddingBottom: insets.bottom + 18, borderTopLeftRadius: 22, borderTopRightRadius: 22 }}>
         <Text style={[T.h2, { marginBottom: 10 }]}>Share this recipe</Text>
         {hasHandwriting ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.sage, borderRadius: 14, padding: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.soft, borderRadius: 14, padding: 12 }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 16, fontWeight: '700', color: C.ink }}>Include the handwriting</Text>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: C.text }}>Include the handwriting</Text>
               <Text style={T.small}>Adds the photo of the original card to a picture or PDF. Not used for plain text.</Text>
             </View>
-            <Switch accessibilityLabel="Include the handwriting" value={!!withHandwriting} onValueChange={(v) => onToggleHandwriting?.(v)} trackColor={{ true: C.primary, false: C.line }} />
+            <Switch accessibilityLabel="Include the handwriting" value={!!withHandwriting} onValueChange={(v) => onToggleHandwriting?.(v)} trackColor={{ true: C.accent, false: C.decoration }} />
           </View>
         ) : null}
         {OPTIONS.filter((o) => !(Platform.OS === 'web' && o.kind === 'image')).map((o) => (
@@ -39,16 +40,16 @@ export function ShareSheet({ visible, onClose, onPick, hasHandwriting, withHandw
             accessibilityRole="button"
             accessibilityLabel={`${o.title}. ${o.sub}`}
             onPress={() => { onClose(); setTimeout(() => onPick(o.kind), Platform.OS === 'ios' ? 400 : 0); }} // iPhone needs the sheet gone before another opens
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.white, borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 10, opacity: pressed ? 0.8 : 1 })}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.decoration, padding: 14, marginTop: 10, opacity: pressed ? 0.8 : 1 })}
           >
-            <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.sage, alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name={o.icon} size={24} color={C.primary} />
+            <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name={o.icon} size={24} color={C.accent} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 17, fontWeight: '700', color: C.ink }}>{o.title}</Text>
+              <Text style={{ fontSize: 17, fontWeight: '700', color: C.text }}>{o.title}</Text>
               <Text style={T.small}>{o.sub}</Text>
             </View>
-            <Ionicons name="chevron-forward" size={20} color={C.muted} />
+            <Ionicons name="chevron-forward" size={20} color={C.textSecondary} />
           </Pressable>
         ))}
       </View>

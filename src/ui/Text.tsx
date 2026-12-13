@@ -1,13 +1,17 @@
 import React from 'react';
 import { Text as RNText, StyleSheet, type TextProps } from 'react-native';
 import { familyForWeight } from './fonts';
+import { useTheme } from './theme';
 
 /**
- * App-wide Text: picks the Inter file matching the requested fontWeight (custom fonts on
- * Android need one family per weight). An explicit fontFamily (e.g. the display serif) wins.
+ * App-wide Text. Picks the Inter file matching the requested fontWeight (custom fonts on Android need one
+ * family per weight; an explicit fontFamily such as the Lora heading font wins), and applies this person's
+ * text-size choice (100%, 115%, 130%, 150%) to every size and line height.
  */
 export function Text({ style, ...rest }: TextProps) {
+  const { scale } = useTheme();
   const flat = StyleSheet.flatten(style) ?? {};
-  if (flat.fontFamily) return <RNText {...rest} style={style} />;
-  return <RNText {...rest} style={[style, { fontFamily: familyForWeight(flat.fontWeight as string | undefined), fontWeight: 'normal' }]} />;
+  const grow = scale !== 1 && flat.fontSize ? { fontSize: flat.fontSize * scale, ...(flat.lineHeight ? { lineHeight: flat.lineHeight * scale } : {}) } : null;
+  if (flat.fontFamily) return <RNText {...rest} style={[style, grow]} />;
+  return <RNText {...rest} style={[style, { fontFamily: familyForWeight(flat.fontWeight as string | undefined), fontWeight: 'normal' }, grow]} />;
 }

@@ -5,12 +5,13 @@ import { Image, Pressable, ScrollView, useWindowDimensions, View } from 'react-n
 import { isSafePhotoName } from '@/lib/backup';
 import { photoUri } from '@/lib/photos';
 import { Text } from '@/ui/Text';
-import { C } from '@/ui/theme';
+import { useTheme } from '@/ui/theme';
 
 const ZOOMS = [1, 2, 3, 4];
 
 /** The original handwriting, full screen. Zoom with the buttons, then drag to look around. */
 export default function PhotoViewer() {
+  const { C } = useTheme();
   const { name } = useLocalSearchParams<{ name: string }>();
   const { width, height } = useWindowDimensions();
   const [aspect, setAspect] = useState(0.75); // height / width, until the real size is known
@@ -26,7 +27,7 @@ export default function PhotoViewer() {
   const w = fitW * ZOOMS[zoom];
   const btn = (label: string, icon: keyof typeof Ionicons.glyphMap, onPress: () => void, disabled: boolean) => (
     <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} hitSlop={8}
-      style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.35 : 1 }}>
+      style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.35 : 1 }}>
       <Ionicons name={icon} size={28} color="#fff" />
     </Pressable>
   );

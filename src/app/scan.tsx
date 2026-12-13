@@ -9,9 +9,10 @@ import { readRecipe } from '@/lib/scan';
 import { getApiKey } from '@/lib/secrets';
 import { Button, Field } from '@/ui/components';
 import { Text } from '@/ui/Text';
-import { C, S, T } from '@/ui/theme';
+import { S, useTheme } from '@/ui/theme';
 
 export default function ScanScreen() {
+  const { C, T } = useTheme();
   const [busy, setBusy] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [hasKey, setHasKey] = useState(true);
@@ -84,8 +85,8 @@ export default function ScanScreen() {
         <Button label="Take photo" icon="camera-outline" style={{ flex: 1 }} onPress={camera} disabled={!!busy} />
         <Button label="Choose photo" icon="images-outline" kind="ghost" style={{ flex: 1 }} onPress={library} disabled={!!busy} />
       </View>
-      {busy ? <Text style={[T.body, { color: C.primary, fontWeight: '600' }]}>{busy}</Text> : null}
-      <View style={{ height: 1, backgroundColor: C.line, marginVertical: 14 }} />
+      {busy ? <Text style={[T.body, { color: C.accent, fontWeight: '600' }]}>{busy}</Text> : null}
+      <View style={{ height: 1, backgroundColor: C.decoration, marginVertical: 14 }} />
       <Text style={T.h2}>Paste recipe text</Text>
       <Text style={T.small}>Tip: tap the microphone on your keyboard to dictate, or copy text out of a photo with Google Lens, then paste here.</Text>
       <Field label="Recipe text" multiline value={text} onChangeText={setText} style={{ minHeight: 180 }} placeholder="Paste or dictate here" />

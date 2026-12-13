@@ -12,12 +12,12 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   scheme: 'farmfavorites',
-  userInterfaceStyle: 'light',
-  backgroundColor: '#fbf4e6',
+  userInterfaceStyle: 'automatic',
+  backgroundColor: '#f4f1e4',
   android: {
     package: 'com.haasewald.farmfavorites',
     versionCode,
-    adaptiveIcon: { backgroundColor: '#fbf4e6', foregroundImage: './assets/images/android-icon-foreground.png' },
+    adaptiveIcon: { backgroundColor: '#3f6b3a', foregroundImage: './assets/images/android-icon-foreground.png', monochromeImage: './assets/images/android-icon-monochrome.png' },
     predictiveBackGestureEnabled: false,
     // Lets the app hand a downloaded update to Android's installer (you still confirm it).
     permissions: ['android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.CAMERA', 'android.permission.POST_NOTIFICATIONS', 'android.permission.VIBRATE', 'android.permission.USE_EXACT_ALARM'],
@@ -34,9 +34,9 @@ const config: ExpoConfig = {
     'expo-secure-store',
     ['expo-notifications', { defaultChannel: 'timers' }],
     ['expo-image-picker', { cameraPermission: 'Family Favorites uses the camera to photograph recipe cards.', photosPermission: false }],
-    ['expo-splash-screen', { backgroundColor: '#fbf4e6', image: './assets/images/splash-icon.png', imageWidth: 160 }],
+    ['expo-splash-screen', { backgroundColor: '#f4f1e4', image: './assets/images/splash-icon.png', imageWidth: 160 }],
   ],
-  web: { bundler: 'metro', output: 'single', favicon: './assets/images/favicon.png', name: 'Family Favorites', shortName: 'Family Favorites', backgroundColor: '#fbf4e6', themeColor: '#a63d2f' },
+  web: { bundler: 'metro', output: 'single', favicon: './assets/images/favicon.png', name: 'Family Favorites', shortName: 'Family Favorites', backgroundColor: '#f4f1e4', themeColor: '#3f6b3a' },
   // The web app lives under /farm-favorites on GitHub Pages; the build sets EXPO_BASE_URL.
   experiments: { typedRoutes: false, baseUrl: process.env.EXPO_BASE_URL || undefined },
 };

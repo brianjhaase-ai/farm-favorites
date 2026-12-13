@@ -1,6 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Switch, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { makeBackup, makeBackupZip, readBackup } from '@/lib/backup';
 import { pickedBytes, saveAndShareFile } from '@/lib/fileIo';
 import { applyPlan, getMember, listRecipes, markBackedUp, setMemberName } from '@/lib/db';
@@ -9,11 +10,13 @@ import { planMerge } from '@/lib/family';
 import { photoExists, photosSize, readPhotos, restorePhoto } from '@/lib/photos';
 import { getApiKey, setApiKey } from '@/lib/secrets';
 import { checkDetailed, currentVersion, downloadAndInstall } from '@/lib/updatesIo';
-import { Button, Field } from '@/ui/components';
+import { Button, Chip, Field } from '@/ui/components';
 import { Text } from '@/ui/Text';
-import { S, T } from '@/ui/theme';
+import { S, useTheme } from '@/ui/theme';
+import { TEXT_SCALES, THEMES, THEME_IDS } from '@/ui/themes';
 
 export default function Settings() {
+  const { C, T, prefs, themeId, setPrefs } = useTheme();
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -115,6 +118,33 @@ export default function Settings() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: S.pad, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+      <Text style={[T.h2, { marginBottom: 6 }]}>Look</Text>
+      <Text style={[T.small, { marginBottom: 12 }]}>Only changes how the app looks on this device. Your recipes and what you share stay the same.</Text>
+      {THEME_IDS.map((id) => {
+        const th = THEMES[id]; const on = id === themeId;
+        return (
+          <Pressable key={id} accessibilityRole="radio" accessibilityLabel={`${th.label}. ${th.blurb}`} accessibilityState={{ selected: on }} onPress={() => setPrefs({ theme: id, followSystem: false })}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, padding: 10, marginBottom: 8, borderRadius: S.radius, borderWidth: on ? 3 : 1.5, borderColor: on ? C.accent : C.border, backgroundColor: C.surface }}>
+            <View style={{ flexDirection: 'row', borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: C.border }}>
+              {[th.tokens.page, th.tokens.accent, th.tokens.soft].map((c, i) => <View key={i} style={{ width: 18, height: 34, backgroundColor: c }} />)}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 18, fontWeight: '700', color: C.text }}>{th.label}</Text>
+              <Text style={T.small}>{th.blurb}</Text>
+            </View>
+            {on ? <Ionicons name="checkmark-circle" size={26} color={C.accent} /> : null}
+          </Pressable>
+        );
+      })}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, marginBottom: 14 }}>
+        <Text style={[T.body, { flex: 1 }]}>Match my phone&apos;s light or dark setting</Text>
+        <Switch accessibilityLabel="Match my phone's light or dark setting" value={prefs.followSystem} onValueChange={(v) => setPrefs({ followSystem: v })} trackColor={{ true: C.accent, false: C.border }} thumbColor={C.surface} />
+      </View>
+      <Text style={[T.eyebrow, { marginBottom: 8 }]}>Text size</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {TEXT_SCALES.map((sc) => <Chip key={sc} label={`${Math.round(sc * 100)}%`} active={prefs.textScale === sc} onPress={() => setPrefs({ textScale: sc })} />)}
+      </View>
+      <View style={{ height: 28 }} />
       <Text style={[T.h2, { marginBottom: 6 }]}>Reading handwriting</Text>
       <Text style={[T.small, { marginBottom: 12 }]}>
         Photos of recipes are sent to Anthropic (Claude) to be read. Your key stays on this phone and is sent only to Anthropic. Set a spend limit in the Claude Console. Everything else works without a key.
@@ -143,7 +173,8 @@ export default function Settings() {
       </View>
       <View style={{ height: 28 }} />
       <Text style={[T.h2, { marginBottom: 6 }]}>About</Text>
-      <Text style={[T.small, { marginBottom: 12 }]}>Family Favorites {currentVersion()}. Made at Haasewald.</Text>
+      <Text style={[T.small, { marginBottom: 12 }]}>Family Favorites {currentVersion()}</Text>
+      <Text style={[T.eyebrow, { marginBottom: 12, letterSpacing: 1.5 }]}>THE HAASE FAMILY COLLECTION</Text>
       <Button label="Check for updates" icon="refresh-outline" kind="ghost" onPress={update} busy={busy === 'update'} />
     </ScrollView>
   );

@@ -5,7 +5,7 @@ import type { UpdateInfo } from '@/lib/updates';
 import { checkNow, currentVersion, downloadAndInstall } from '@/lib/updatesIo';
 import { Button } from './components';
 import { Text } from './Text';
-import { C, T } from './theme';
+import { useTheme } from './theme';
 
 const RESUME_GAP_MS = 5 * 60 * 1000; // re-check when returning to the app after 5+ minutes away
 
@@ -15,6 +15,7 @@ const RESUME_GAP_MS = 5 * 60 * 1000; // re-check when returning to the app after
  * Android then shows its own Install confirmation. Never notifies outside the app.
  */
 export function UpdatePrompt() {
+  const { C, T } = useTheme();
   const [info, setInfo] = useState<UpdateInfo | null>(null);
   const [state, setState] = useState<'idle' | 'downloading' | 'error'>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -66,9 +67,9 @@ export function UpdatePrompt() {
   return (
     <Modal transparent animationType="fade" visible onRequestClose={() => setInfo(null)}>
       <View style={{ flex: 1, backgroundColor: '#00000088', justifyContent: 'center', padding: 24 }}>
-        <View style={{ backgroundColor: C.bg, borderRadius: 20, padding: 22, borderWidth: 1, borderColor: C.line, maxHeight: '80%' }}>
+        <View style={{ backgroundColor: C.page, borderRadius: 20, padding: 22, borderWidth: 1, borderColor: C.decoration, maxHeight: '80%' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Ionicons name="arrow-up-circle" size={30} color={C.primary} />
+            <Ionicons name="arrow-up-circle" size={30} color={C.accent} />
             <Text style={[T.h2, { marginLeft: 8, flex: 1 }]}>New version ready</Text>
           </View>
           <Text style={[T.body, { marginTop: 8 }]}>
@@ -83,7 +84,7 @@ export function UpdatePrompt() {
           <Text style={[T.small, { marginTop: 10 }]}>Your recipes are kept. Android will ask you to tap Install.</Text>
           {state === 'downloading' && (
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
-              <ActivityIndicator color={C.primary} />
+              <ActivityIndicator color={C.accent} />
               <Text style={[T.body, { marginLeft: 10 }]}>Downloading…</Text>
             </View>
           )}

@@ -10,13 +10,14 @@ import { stripMarker, toLines } from '@/lib/format';
 import { CATEGORIES, emptyDraft, type Recipe, type RecipeDraft } from '@/lib/types';
 import { Button, Chip, Field } from '@/ui/components';
 import { Text } from '@/ui/Text';
-import { C, S, T } from '@/ui/theme';
+import { S, useTheme } from '@/ui/theme';
 
 type Vars = { title: string; text: string }[];
 const snapshot = (d: RecipeDraft, ing: string, steps: string, vars: Recipe['variations'] | Vars, tags: string[], photo: string | null) =>
   JSON.stringify([d, ing, steps, vars.map((v) => ('lines' in v ? { title: v.title, text: v.lines.join('\n') } : v)), tags, photo]);
 
 export default function EditScreen() {
+  const { C, T } = useTheme();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const [base, setBase] = useState<Recipe | null>(null);
   const [d, setD] = useState<RecipeDraft>(emptyDraft());
@@ -144,7 +145,7 @@ export default function EditScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={{ padding: S.pad, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
         {unclear ? (
-          <View style={{ backgroundColor: '#fff3cd', borderRadius: 12, padding: 12, marginBottom: 16 }}>
+          <View style={{ backgroundColor: C.soft, borderWidth: 1.5, borderColor: C.border, borderRadius: 12, padding: 12, marginBottom: 16 }}>
             <Text style={T.body}>Some words were hard to read and are marked [unclear]. Check them against the original, then fix.</Text>
           </View>
         ) : null}
@@ -173,7 +174,7 @@ export default function EditScreen() {
         <Text style={[T.eyebrow, { marginBottom: 4 }]}>Variations</Text>
         <Text style={[T.small, { marginBottom: 10 }]}>Another way to make it, like a chocolate icing or a gluten-free flour. Each gets its own box on the card.</Text>
         {vars.map((v, i) => (
-          <View key={i} style={{ backgroundColor: C.sage, borderRadius: 14, padding: 12, marginBottom: 14 }}>
+          <View key={i} style={{ backgroundColor: C.soft, borderRadius: 14, padding: 12, marginBottom: 14 }}>
             <Field label="Variation name" value={v.title} onChangeText={(t) => setVars((x) => x.map((y, j) => (j === i ? { ...y, title: t } : y)))} placeholder="Chocolate icing" />
             <Field label="Details (one per line)" multiline value={v.text} onChangeText={(t) => setVars((x) => x.map((y, j) => (j === i ? { ...y, text: t } : y)))} placeholder={'Full batch: add 1/3 cup cocoa...\nHalf batch: ...'} style={{ minHeight: 100 }} />
             <Button label="Remove this variation" icon="trash-outline" kind="ghost" onPress={() => setVars((x) => x.filter((_, j) => j !== i))} />
@@ -184,7 +185,7 @@ export default function EditScreen() {
         <Field label="From (who gave you this recipe)" value={d.source} onChangeText={(v) => set('source', v)} />
         <Button label="Check spelling" icon="text-outline" kind="ghost" onPress={() => runSpell()} busy={spelling} style={{ marginBottom: 12 }} />
         {spell ? (
-          <View style={{ backgroundColor: C.sage, borderRadius: 14, padding: 12, marginBottom: 16 }}>
+          <View style={{ backgroundColor: C.soft, borderRadius: 14, padding: 12, marginBottom: 16 }}>
             {spell.length === 0 ? (
               <Text style={T.body}>No spelling mistakes found. ♥</Text>
             ) : (

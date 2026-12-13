@@ -90,23 +90,21 @@ export function recipeToHtml(r: Card, handwritingDataUri?: string): string {
 <title>${esc(r.title)}</title>
 <style>
   @page { margin: 0.6in; }
-  body { font-family: Georgia, 'Times New Roman', serif; color: #1a1a1a; margin: 0; padding: 0; font-size: 14pt; line-height: 1.45; }
-  .card { border: 3px solid #a63d2f; border-radius: 10px; padding: 0 0 22px; overflow: hidden; }
-  .check { height: 16px; background: repeating-linear-gradient(90deg, #a63d2f 0 12px, #e3b2a8 12px 24px); margin-bottom: 18px; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: #000; background: #fff; margin: 0; padding: 0; font-size: 14pt; line-height: 1.45; }
+  .card { border: 2px solid #000; border-radius: 8px; padding: 22px 0; }
   .inner { padding: 0 26px; }
-  .brand { font: 700 9pt Helvetica, Arial, sans-serif; letter-spacing: 2px; color: #8a5a3c; text-transform: uppercase; }
-  h1 { font-size: 28pt; margin: 4px 0 6px; color: #a63d2f; line-height: 1.1; }
-  .desc { font-style: italic; color: #444; margin: 0 0 10px; }
-  .meta { display: flex; flex-wrap: wrap; gap: 8px 22px; border-top: 2px solid #e6cfb6; border-bottom: 2px solid #e6cfb6; padding: 8px 0; margin: 10px 0 14px; font-family: Helvetica, Arial, sans-serif; font-size: 11pt; }
-  .meta b { color: #a63d2f; }
-  h2 { font: 700 11pt Helvetica, Arial, sans-serif; letter-spacing: 2px; text-transform: uppercase; color: #a63d2f; margin: 16px 0 6px; }
+  .brand { font: 700 9pt Helvetica, Arial, sans-serif; letter-spacing: 2px; color: #333; text-transform: uppercase; }
+  h1 { font-size: 28pt; margin: 4px 0 6px; color: #000; line-height: 1.1; }
+  .desc { font-style: italic; color: #333; margin: 0 0 10px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 22px; border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 8px 0; margin: 10px 0 14px; font-family: Helvetica, Arial, sans-serif; font-size: 11pt; }
+  h2 { font: 700 11pt Helvetica, Arial, sans-serif; letter-spacing: 2px; text-transform: uppercase; color: #000; margin: 16px 0 6px; }
   h3 { font: 700 12pt Helvetica, Arial, sans-serif; margin: 10px 0 2px; }
   ul { margin: 0; padding-left: 22px; } ol { margin: 0; padding-left: 26px; }
   li { margin: 3px 0; } ol li { margin: 7px 0; }
-  .notes { background: #f6e7d8; border-left: 4px solid #e6cfb6; padding: 8px 12px; white-space: pre-wrap; }
-  .hw { margin-top: 18px; page-break-inside: avoid; } .hw img { width: 100%; border: 1px solid #e6cfb6; border-radius: 6px; }
-  .foot { margin-top: 16px; font: 9pt Helvetica, Arial, sans-serif; color: #777; }
-</style></head><body><div class="card"><div class="check"></div><div class="inner">
+  .notes { border-left: 4px solid #000; padding: 8px 12px; white-space: pre-wrap; }
+  .hw { margin-top: 18px; page-break-inside: avoid; } .hw img { width: 100%; border: 1px solid #000; border-radius: 6px; }
+  .foot { margin-top: 16px; font: 9pt Helvetica, Arial, sans-serif; color: #333; }
+</style></head><body><div class="card"><div class="inner">
 <div class="brand">&#9829; Family Favorite</div>
 <h1>${esc(r.title || 'Untitled recipe')}</h1>
 ${r.description ? `<p class="desc">${esc(r.description)}</p>` : ''}

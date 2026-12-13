@@ -15,9 +15,10 @@ import { ShareSheet, type ShareKind } from '@/ui/ShareSheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RecipeCard, type CardHandle } from '@/ui/RecipeCard';
 import { Text } from '@/ui/Text';
-import { C, S, T } from '@/ui/theme';
+import { S, useTheme } from '@/ui/theme';
 
 export default function RecipeScreen() {
+  const { C, T } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [r, setR] = useState<Recipe | null | undefined>(undefined);
   const [busy, setBusy] = useState<string | null>(null);
@@ -88,7 +89,7 @@ export default function RecipeScreen() {
         headerRight: () => (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18, marginRight: Platform.OS === 'web' ? 14 : 0 }}>
           <Pressable accessibilityRole="button" accessibilityLabel="Share this recipe" hitSlop={12} onPress={() => setSharing(true)}>
-            <Ionicons name="share-social" size={26} color={C.primary} />
+            <Ionicons name="share-social" size={26} color={C.accent} />
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={r.favorite ? 'Remove favorite' : 'Mark favorite'} hitSlop={12}
             onPress={safe(async () => { await setFavorite(r.id, !r.favorite); setR({ ...r, favorite: !r.favorite }); })}>
@@ -100,11 +101,11 @@ export default function RecipeScreen() {
       <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: S.pad, paddingBottom: 24, gap: 14 }}>
         {r.authorName ? (
-          <Text style={{ color: C.primary, fontWeight: '700', fontSize: 16 }}>Posted by {r.authorId === me?.id ? 'me' : r.authorName}{r.copiedFrom ? ' (my copy of a family recipe)' : ''}</Text>
+          <Text style={{ color: C.accent, fontWeight: '700', fontSize: 16 }}>Posted by {r.authorId === me?.id ? 'me' : r.authorName}{r.copiedFrom ? ' (my copy of a family recipe)' : ''}</Text>
         ) : null}
         {r.tags.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {r.tags.map((t) => <Text key={t} style={{ color: C.primary, fontWeight: '600', fontSize: 13, backgroundColor: C.sage, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 99, overflow: 'hidden' }}># {t}</Text>)}
+            {r.tags.map((t) => <Text key={t} style={{ color: C.accent, fontWeight: '600', fontSize: 13, backgroundColor: C.soft, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 99, overflow: 'hidden' }}># {t}</Text>)}
           </View>
         ) : null}
         <View style={{ gap: 8 }}>
@@ -136,7 +137,7 @@ export default function RecipeScreen() {
           <Button label="Delete" icon="trash-outline" kind="danger" style={{ flex: 1 }} onPress={remove} />
         </View>
       </ScrollView>
-      <View style={{ flexDirection: 'row', gap: 10, padding: S.pad, paddingBottom: insets.bottom + S.pad, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line }}>
+      <View style={{ flexDirection: 'row', gap: 10, padding: S.pad, paddingBottom: insets.bottom + S.pad, backgroundColor: C.page, borderTopWidth: 1, borderTopColor: C.decoration }}>
         <Button label="Share" icon="share-social" busy={busy === 'img' || busy === 'pdf' || busy === 'txt'} style={{ flex: 2 }} onPress={() => setSharing(true)} />
         {mineToEdit
           ? <Button label="Edit" icon="create-outline" kind="ghost" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/edit', params: { id: r.id } })} />
