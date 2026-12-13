@@ -2,9 +2,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
-import { setPendingDraft, takePendingPhoto } from '@/lib/draftStore';
+import { setDraftPhoto, setPendingDraft, takePendingPhoto } from '@/lib/draftStore';
 import { parseRecipeText } from '@/lib/format';
-import { keepPhoto, prepareImage } from '@/lib/photos';
+import { prepareImage } from '@/lib/photos';
 import { readRecipe } from '@/lib/scan';
 import { getApiKey } from '@/lib/secrets';
 import { Button, Field } from '@/ui/components';
@@ -29,7 +29,8 @@ export default function ScanScreen() {
     try {
       const img = await prepareImage(uri);
       const draft = await readRecipe(key, { kind: 'image', base64: img.base64, mediaType: 'image/jpeg' });
-      setPendingDraft({ ...draft, photos: [keepPhoto(img.uri)] });
+      setPendingDraft(draft);
+      setDraftPhoto(img.uri); // copied to permanent storage only when the recipe is saved
       router.replace('/edit');
     } catch (e) {
       Alert.alert('Could not read the photo', (e as Error).message);

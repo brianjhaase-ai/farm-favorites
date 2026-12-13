@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Modal, Pressable, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Text';
 import { C, T } from './theme';
@@ -14,13 +14,25 @@ const OPTIONS: { kind: ShareKind; icon: keyof typeof Ionicons.glyphMap; title: s
 ];
 
 /** Bottom sheet: pick how to share the recipe. */
-export function ShareSheet({ visible, onClose, onPick }: { visible: boolean; onClose: () => void; onPick: (k: ShareKind) => void }) {
+export function ShareSheet({ visible, onClose, onPick, hasHandwriting, withHandwriting, onToggleHandwriting }: {
+  visible: boolean; onClose: () => void; onPick: (k: ShareKind) => void;
+  hasHandwriting?: boolean; withHandwriting?: boolean; onToggleHandwriting?: (v: boolean) => void;
+}) {
   const insets = useSafeAreaInsets();
   return (
     <Modal transparent animationType="slide" visible={visible} onRequestClose={onClose}>
       <Pressable accessibilityLabel="Close share options" style={{ flex: 1, backgroundColor: '#00000066' }} onPress={onClose} />
       <View style={{ backgroundColor: C.bg, padding: 18, paddingBottom: insets.bottom + 18, borderTopLeftRadius: 22, borderTopRightRadius: 22 }}>
         <Text style={[T.h2, { marginBottom: 10 }]}>Share this recipe</Text>
+        {hasHandwriting ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.sage, borderRadius: 14, padding: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: C.ink }}>Include the handwriting</Text>
+              <Text style={T.small}>Adds the photo of the original card to a picture or PDF. Not used for plain text.</Text>
+            </View>
+            <Switch accessibilityLabel="Include the handwriting" value={!!withHandwriting} onValueChange={(v) => onToggleHandwriting?.(v)} trackColor={{ true: C.primary, false: C.line }} />
+          </View>
+        ) : null}
         {OPTIONS.map((o) => (
           <Pressable
             key={o.kind}

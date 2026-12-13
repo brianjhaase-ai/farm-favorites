@@ -6,6 +6,8 @@ export const RecipeSchema = z.object({
   title: z.string(),
   description: z.string().default(''),
   category: z.string().default(''),
+  /** Collections the cook files it under, like Holiday or Weeknight. */
+  tags: z.array(z.string()).default([]),
   servings: z.string().default(''),
   prepTime: z.string().default(''),
   cookTime: z.string().default(''),
@@ -25,7 +27,7 @@ export type Recipe = z.infer<typeof RecipeSchema>;
 
 /** What a scan or paste produces before it becomes a saved card. */
 export type Variation = Recipe['variations'][number];
-export type RecipeDraft = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'favorite' | 'photos' | 'variations'> & { photos?: string[]; variations?: Variation[] };
+export type RecipeDraft = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'favorite' | 'photos' | 'variations' | 'tags'> & { photos?: string[]; variations?: Variation[]; tags?: string[] };
 
 export const CATEGORIES = ['Breakfast', 'Mains', 'Sides', 'Soups', 'Salads', 'Breads', 'Desserts', 'Canning', 'Drinks', 'Other'];
 

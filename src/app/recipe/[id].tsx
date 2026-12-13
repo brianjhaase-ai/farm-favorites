@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useKeepAwake } from 'expo-keep-awake';
 import React, { useCallback, useRef, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, View } from 'react-native';
 import { deleteRecipe, getRecipe, saveRecipe, setFavorite } from '@/lib/db';
@@ -22,10 +21,12 @@ export default function RecipeScreen() {
   const [r, setR] = useState<Recipe | null | undefined>(undefined);
   const [busy, setBusy] = useState<string | null>(null);
   const cardRef = useRef<CardHandle>(null);
-  const [cooking, setCooking] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [factor, setFactor] = useState(1);
   const [subLine, setSubLine] = useState<string | null>(null);
+  const [withHw, setWithHw] = useState(false);
+  const [hw, setHw] = useState<{ uri: string; aspect: number } | null>(null);
+  const hwLoaded = useRef<(() => void) | null>(null);
   const insets = useSafeAreaInsets();
 
   useFocusEffect(useCallback(() => { getRecipe(id).then(setR).catch(() => setR(null)); }, [id]));
@@ -51,12 +52,21 @@ export default function RecipeScreen() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: safe(async () => { const saved = await saveRecipe({ ...r, photos: r.photos.filter((x) => x !== name) }); deletePhotos([name]); setR(saved); }) },
     ]);
+  const handwritingName = withHw ? r.photos[0] : undefined;
   const sendImage = async () => {
-    if (cardRef.current) await shareImage(cardRef.current, r.title);
+    if (!cardRef.current) return;
+    if (handwritingName) {
+      // Show the handwriting inside the card, wait until it has drawn, then take the picture.
+      const uri = photoUri(handwritingName);
+      const aspect = await new Promise<number>((res) => Image.getSize(uri, (w, h) => res(w > 0 ? h / w : 0.75), () => res(0.75)));
+      await new Promise<void>((done) => { hwLoaded.current = done; setHw({ uri, aspect }); setTimeout(done, 4000); });
+      await new Promise((res) => setTimeout(res, 150));
+    }
+    try { await shareImage(cardRef.current, r.title); } finally { setHw(null); }
   };
   const share = (k: ShareKind) => {
     if (k === 'image') void exec('img', sendImage);
-    else if (k === 'pdf') void exec('pdf', () => sharePdf(shown));
+    else if (k === 'pdf') void exec('pdf', () => sharePdf(shown, handwritingName));
     else void exec('txt', () => shareText(shown));
   };
   const remove = () =>
@@ -82,7 +92,11 @@ export default function RecipeScreen() {
       }} />
       <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: S.pad, paddingBottom: 24, gap: 14 }}>
-        {cooking ? <KeepAwake /> : null}
+        {r.tags.length ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {r.tags.map((t) => <Text key={t} style={{ color: C.primary, fontWeight: '600', fontSize: 13, backgroundColor: C.sage, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 99, overflow: 'hidden' }}># {t}</Text>)}
+          </View>
+        ) : null}
         <View style={{ gap: 8 }}>
           <Text style={T.eyebrow}>Make more or less</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -90,22 +104,22 @@ export default function RecipeScreen() {
           </ScrollView>
           <Text style={T.small}>Tap any ingredient to see substitutes.</Text>
         </View>
-        <RecipeCard ref={cardRef} recipe={shown} onIngredientPress={setSubLine} />
+        <RecipeCard ref={cardRef} recipe={shown} onIngredientPress={setSubLine} handwriting={hw ? { ...hw, onLoad: () => hwLoaded.current?.() } : undefined} />
         <View style={{ gap: 8 }}>
           <Text style={T.eyebrow}>Photos</Text>
           <ScrollView horizontal contentContainerStyle={{ gap: 10, alignItems: 'center' }}>
             {r.photos.map((p) => (
-              <Pressable key={p} accessibilityRole="button" accessibilityLabel={`Photo of ${r.title}. Press and hold to remove.`} onLongPress={() => removePhoto(p)}>
+              <Pressable key={p} accessibilityRole="button" accessibilityLabel={`Photo of ${r.title}. Tap to see it full size. Press and hold to remove.`} onPress={() => router.push({ pathname: '/photo', params: { name: p } })} onLongPress={() => removePhoto(p)}>
                 <Image source={{ uri: photoUri(p) }} style={{ width: 150, height: 200, borderRadius: 12 }} />
               </Pressable>
             ))}
             <Button label="Add photo" icon="add-circle-outline" kind="ghost" onPress={() => void exec('photo', addPhoto)} busy={busy === 'photo'} />
           </ScrollView>
-          {r.photos.length ? <Text style={T.small}>Press and hold a photo to remove it.</Text> : null}
+          {r.photos.length ? <Text style={T.small}>Tap a photo to see it full size and zoom in. Press and hold to remove it.</Text> : null}
         </View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
-          <Button label={cooking ? 'Screen on' : 'Keep screen on'} icon="sunny-outline" kind="ghost" style={{ flex: 1 }} onPress={() => setCooking(!cooking)} />
-          <Button label="Print" icon="print-outline" kind="ghost" onPress={() => void exec('print', () => printCard(shown))} />
+          <Button label="Cook mode" icon="restaurant-outline" kind="ghost" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/cook/[id]', params: { id: r.id, scale: String(factor) } })} />
+          <Button label="Print" icon="print-outline" kind="ghost" onPress={() => void exec('print', () => printCard(shown, r.photos[0] && withHw ? r.photos[0] : undefined))} />
         </View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Button label="Delete" icon="trash-outline" kind="danger" style={{ flex: 1 }} onPress={remove} />
@@ -117,12 +131,7 @@ export default function RecipeScreen() {
       </View>
       </View>
       <SubstituteSheet line={subLine} recipeTitle={r.title} ingredients={r.ingredients} onClose={() => setSubLine(null)} />
-      <ShareSheet visible={sharing} onClose={() => setSharing(false)} onPick={share} />
+      <ShareSheet visible={sharing} onClose={() => setSharing(false)} onPick={share} hasHandwriting={r.photos.length > 0} withHandwriting={withHw} onToggleHandwriting={setWithHw} />
     </>
   );
-}
-
-function KeepAwake() {
-  useKeepAwake();
-  return null;
 }

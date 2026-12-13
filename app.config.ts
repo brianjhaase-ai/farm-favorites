@@ -20,7 +20,7 @@ const config: ExpoConfig = {
     adaptiveIcon: { backgroundColor: '#fbf4e6', foregroundImage: './assets/images/android-icon-foreground.png' },
     predictiveBackGestureEnabled: false,
     // Lets the app hand a downloaded update to Android's installer (you still confirm it).
-    permissions: ['android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.CAMERA'],
+    permissions: ['android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.CAMERA', 'android.permission.POST_NOTIFICATIONS', 'android.permission.VIBRATE'],
     blockedPermissions: [
       'android.permission.RECORD_AUDIO',
       'android.permission.SYSTEM_ALERT_WINDOW',
@@ -32,6 +32,7 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-sqlite',
     'expo-secure-store',
+    ['expo-notifications', { defaultChannel: 'timers' }],
     ['expo-image-picker', { cameraPermission: 'Farm Favorites uses the camera to photograph recipe cards.', photosPermission: false }],
     ['expo-splash-screen', { backgroundColor: '#fbf4e6', image: './assets/images/splash-icon.png', imageWidth: 160 }],
   ],

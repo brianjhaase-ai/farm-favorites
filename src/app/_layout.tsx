@@ -30,6 +30,8 @@ export default function RootLayout() {
           <Stack.Screen name="edit" options={{ title: 'Recipe' }} />
           <Stack.Screen name="scan" options={{ title: 'Add a recipe' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+          <Stack.Screen name="photo" options={{ title: 'Handwriting' }} />
+          <Stack.Screen name="cook/[id]" options={{ title: 'Cooking' }} />
         </Stack>
       </ThemeProvider>
     </SafeAreaProvider>

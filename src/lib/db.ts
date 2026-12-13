@@ -34,7 +34,7 @@ async function loadSeeds(db: SQLite.SQLiteDatabase) {
   if (!todo.length) return;
   const now = Date.now();
   for (const s of todo) {
-    const recipe: Recipe = { favorite: false, photos: [], variations: [], ...s.recipe, id: s.id, createdAt: now, updatedAt: now };
+    const recipe: Recipe = { favorite: false, photos: [], variations: [], tags: [], ...s.recipe, id: s.id, createdAt: now, updatedAt: now };
     await db.runAsync('INSERT OR IGNORE INTO recipes (id, json, updated_at) VALUES (?, ?, ?)', recipe.id, JSON.stringify(recipe), now);
     loaded.push(s.id);
   }
@@ -73,7 +73,7 @@ export async function getRecipe(id: string): Promise<Recipe | null> {
 /** Create (no id) or update a recipe. Returns the saved card. */
 export async function saveRecipe(draft: RecipeDraft & { id?: string; favorite?: boolean; createdAt?: number }): Promise<Recipe> {
   const now = Date.now();
-  const recipe: Recipe = { favorite: false, photos: [], variations: [], ...draft, id: draft.id ?? newId(), createdAt: draft.createdAt ?? now, updatedAt: now };
+  const recipe: Recipe = { favorite: false, photos: [], variations: [], tags: [], ...draft, id: draft.id ?? newId(), createdAt: draft.createdAt ?? now, updatedAt: now };
   const db = await getDb();
   await db.runAsync('INSERT OR REPLACE INTO recipes (id, json, updated_at) VALUES (?, ?, ?)', recipe.id, JSON.stringify(recipe), now);
   return recipe;
@@ -107,3 +107,24 @@ export async function addUserWord(word: string): Promise<void> {
   words.add(word.toLowerCase());
   await db.runAsync("INSERT OR REPLACE INTO meta (key, value) VALUES ('user_words', ?)", JSON.stringify([...words]));
 }
+
+async function getMeta(key: string): Promise<string | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM meta WHERE key = ?', key);
+  return row?.value ?? null;
+}
+
+async function setMeta(key: string, value: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', key, value);
+}
+
+/** Backup bookkeeping for the "it has been a while" reminder. Times are milliseconds. */
+export async function getBackupState(now = Date.now()): Promise<{ lastBackup: number | null; firstRun: number; snoozedUntil: number }> {
+  let first = Number(await getMeta('first_run'));
+  if (!first) { first = now; await setMeta('first_run', String(now)); }
+  const last = Number(await getMeta('last_backup'));
+  return { lastBackup: last || null, firstRun: first, snoozedUntil: Number(await getMeta('backup_snooze')) || 0 };
+}
+export const markBackedUp = (now = Date.now()) => setMeta('last_backup', String(now));
+export const snoozeBackupReminder = (until: number) => setMeta('backup_snooze', String(until));

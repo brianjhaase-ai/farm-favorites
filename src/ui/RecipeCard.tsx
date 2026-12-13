@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { forwardRef } from 'react';
-import { Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import { Gingham } from './Gingham';
 import { headingText, isHeading, prettyFractions, splitLabel } from '@/lib/format';
 import type { Recipe } from '@/lib/types';
@@ -9,7 +9,7 @@ import { C, T } from './theme';
 
 /** The recipe card: cream paper, forest headings, large readable type. Also what gets captured as the shared image. */
 export type CardHandle = React.ComponentRef<typeof View>;
-export const RecipeCard = forwardRef<CardHandle, { recipe: Recipe; onIngredientPress?: (line: string) => void }>(function RecipeCard({ recipe: r, onIngredientPress }, ref) {
+export const RecipeCard = forwardRef<CardHandle, { recipe: Recipe; onIngredientPress?: (line: string) => void; handwriting?: { uri: string; aspect: number; onLoad: () => void } }>(function RecipeCard({ recipe: r, onIngredientPress, handwriting }, ref) {
   const meta = [r.category, r.servings && `Serves ${r.servings}`, r.prepTime && `Prep ${r.prepTime}`, r.cookTime && `Cook ${r.cookTime}`].filter(Boolean) as string[];
   let n = 0;
   return (
@@ -86,6 +86,12 @@ export const RecipeCard = forwardRef<CardHandle, { recipe: Recipe; onIngredientP
         </View>
       ) : null}
       {r.source ? <Text style={[T.small, { marginTop: 16 }]}>From {r.source}</Text> : null}
+      {handwriting ? (
+        <View style={{ marginTop: 20 }}>
+          <Text style={[T.eyebrow, { marginBottom: 6 }]}>Original handwriting</Text>
+          <Image source={{ uri: handwriting.uri }} onLoad={handwriting.onLoad} onError={handwriting.onLoad} style={{ width: '100%', aspectRatio: 1 / handwriting.aspect, borderRadius: 8, borderWidth: 1, borderColor: C.line }} resizeMode="contain" />
+        </View>
+      ) : null}
       </View>
     </View>
   );

@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
-import { takePendingDraft } from '@/lib/draftStore';
-import { addUserWord, getRecipe, getUserWords, saveRecipe } from '@/lib/db';
+import { takeDraftPhoto, takePendingDraft } from '@/lib/draftStore';
+import { keepPhoto } from '@/lib/photos';
+import { addUserWord, getRecipe, getUserWords, listRecipes, saveRecipe } from '@/lib/db';
 import { applyFix, check, getDict, type Issue } from '@/lib/spell';
 import { stripMarker, toLines } from '@/lib/format';
 import { CATEGORIES, emptyDraft, type Recipe, type RecipeDraft } from '@/lib/types';
@@ -21,13 +22,20 @@ export default function EditScreen() {
   const [saving, setSaving] = useState(false);
   const [spell, setSpell] = useState<{ field: string; label: string; issue: Issue }[] | null>(null);
   const [spelling, setSpelling] = useState(false);
+  const [tagList, setTagList] = useState<string[]>([]);
+  const [newPhoto, setNewPhoto] = useState<string | null>(null);
+  const [tagText, setTagText] = useState('');
+  const [knownTags, setKnownTags] = useState<string[]>([]);
 
   useEffect(() => {
     (async () => {
       const r = id ? await getRecipe(id) : null;
       const draft = r ?? takePendingDraft() ?? emptyDraft();
+      if (!r) setNewPhoto(takeDraftPhoto());
       if (r) setBase(r);
       setD(draft);
+      setTagList(draft.tags ?? []);
+      listRecipes().then((all) => setKnownTags([...new Set(all.flatMap((x) => x.tags))])).catch(() => {});
       setIng(draft.ingredients.map((l) => l).join('\n'));
       setSteps(draft.steps.join('\n'));
       setVars((draft.variations ?? []).map((v) => ({ title: v.title, text: v.lines.join('\n') })));
@@ -80,11 +88,20 @@ export default function EditScreen() {
     setSpell((list) => (list ? list.filter((x) => x.issue.word.toLowerCase() !== issue.word.toLowerCase()) : list));
   };
 
+  const toggleTag = (t: string) => setTagList((x) => (x.includes(t) ? x.filter((y) => y !== t) : [...x, t]));
+  const addTag = () => {
+    const t = tagText.trim().replace(/^#+\s*/, '').slice(0, 30);
+    if (t && !tagList.some((x) => x.toLowerCase() === t.toLowerCase())) setTagList((x) => [...x, t]);
+    setTagText('');
+  };
+  const suggestedTags = [...new Set([...knownTags, 'Holiday', 'Weeknight', 'Make-ahead', 'Kids', 'Company', 'Grandma'])].filter((t) => !tagList.includes(t));
+
   const save = async () => {
     if (!d.title.trim()) { Alert.alert('Add a title', 'Give the recipe a name first.'); return; }
     setSaving(true);
     try {
-      const saved = await saveRecipe({ ...base, ...d, title: d.title.trim(), ingredients: toLines(ing), steps: toLines(steps), variations: vars.map((v) => ({ title: v.title.trim(), lines: toLines(v.text).map(stripMarker) })).filter((v) => v.title || v.lines.length) });
+      const photos = newPhoto ? [...(d.photos ?? []), keepPhoto(newPhoto)] : d.photos;
+      const saved = await saveRecipe({ ...base, ...d, photos, tags: tagList, title: d.title.trim(), ingredients: toLines(ing), steps: toLines(steps), variations: vars.map((v) => ({ title: v.title.trim(), lines: toLines(v.text).map(stripMarker) })).filter((v) => v.title || v.lines.length) });
       router.replace({ pathname: '/recipe/[id]', params: { id: saved.id } });
     } catch (e) {
       setSaving(false);
@@ -111,6 +128,12 @@ export default function EditScreen() {
           <View style={{ flex: 1 }}><Field label="Prep" value={d.prepTime} onChangeText={(v) => set('prepTime', v)} /></View>
           <View style={{ flex: 1 }}><Field label="Cook" value={d.cookTime} onChangeText={(v) => set('cookTime', v)} /></View>
         </View>
+        <Text style={[T.eyebrow, { marginBottom: 6 }]}>Tags</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+          {tagList.map((t) => <Chip key={t} label={`${t}  ✕`} active onPress={() => toggleTag(t)} />)}
+          {suggestedTags.map((t) => <Chip key={t} label={t} onPress={() => toggleTag(t)} />)}
+        </View>
+        <Field label="Add your own tag" value={tagText} onChangeText={setTagText} onSubmitEditing={addTag} onBlur={addTag} returnKeyType="done" placeholder="Christmas cookies" />
         <Field label="Ingredients (one per line)" multiline value={ing} onChangeText={setIng} placeholder={'2 cups flour\n1 1/2 tsp salt\n# Filling (start a line with # for a section)'} autoCapitalize="none" />
         <Field label="Directions (one step per line)" multiline value={steps} onChangeText={setSteps} style={{ minHeight: 160 }} />
         <Text style={[T.eyebrow, { marginBottom: 4 }]}>Variations</Text>

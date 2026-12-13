@@ -17,3 +17,12 @@ export function takePendingPhoto(): string | null {
   pendingPhoto = null;
   return u;
 }
+
+/** A scanned photo (cache file) waiting for Save; only copied into permanent storage when the recipe is saved. */
+let draftPhoto: string | null = null;
+export const setDraftPhoto = (uri: string | null) => { draftPhoto = uri; };
+export function takeDraftPhoto(): string | null {
+  const u = draftPhoto;
+  draftPhoto = null;
+  return u;
+}

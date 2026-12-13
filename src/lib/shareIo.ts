@@ -6,6 +6,7 @@ import { Share } from 'react-native';
 import RNShare from 'react-native-share';
 import { captureRef } from 'react-native-view-shot';
 import { recipeToHtml, recipeToText, shareCaption } from './format';
+import { photoDataUri } from './photos';
 import type { Recipe } from './types';
 
 /**
@@ -24,8 +25,8 @@ async function shareFile(uri: string, mimeType: string, title: string): Promise<
 }
 
 /** Render the card to a PDF and share it with a message. */
-export async function sharePdf(r: Recipe): Promise<void> {
-  const { uri } = await Print.printToFileAsync({ html: recipeToHtml(r), width: 612, height: 792 });
+export async function sharePdf(r: Recipe, handwriting?: string): Promise<void> {
+  const { uri } = await Print.printToFileAsync({ html: recipeToHtml(r, handwriting ? await photoDataUri(handwriting) : undefined), width: 612, height: 792 });
   await shareFile(uri, 'application/pdf', r.title);
 }
 
@@ -35,8 +36,8 @@ export async function shareText(r: Recipe): Promise<void> {
 }
 
 /** Open the system print dialog. */
-export async function printCard(r: Recipe): Promise<void> {
-  await Print.printAsync({ html: recipeToHtml(r) });
+export async function printCard(r: Recipe, handwriting?: string): Promise<void> {
+  await Print.printAsync({ html: recipeToHtml(r, handwriting ? await photoDataUri(handwriting) : undefined) });
 }
 
 /** Share the card as a picture with a message: the most reliable attachment in a text message. */

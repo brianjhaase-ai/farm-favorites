@@ -72,7 +72,7 @@ export function recipeToText(r: Card): string {
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** A single-recipe card as HTML, used to render the PDF. Print-safe: black on white, big type. */
-export function recipeToHtml(r: Card): string {
+export function recipeToHtml(r: Card, handwritingDataUri?: string): string {
   const meta = [
     r.category && ['Category', r.category],
     r.servings && ['Serves', r.servings],
@@ -104,6 +104,7 @@ export function recipeToHtml(r: Card): string {
   ul { margin: 0; padding-left: 22px; } ol { margin: 0; padding-left: 26px; }
   li { margin: 3px 0; } ol li { margin: 7px 0; }
   .notes { background: #f6e7d8; border-left: 4px solid #e6cfb6; padding: 8px 12px; white-space: pre-wrap; }
+  .hw { margin-top: 18px; page-break-inside: avoid; } .hw img { width: 100%; border: 1px solid #e6cfb6; border-radius: 6px; }
   .foot { margin-top: 16px; font: 9pt Helvetica, Arial, sans-serif; color: #777; }
 </style></head><body><div class="card"><div class="check"></div><div class="inner">
 <div class="brand">&#9829; Family Favorite</div>
@@ -115,6 +116,7 @@ ${r.steps.length ? `<h2>Directions</h2><ol>${steps}</ol>` : ''}
 ${(r.variations ?? []).map((v) => `<h2>${esc(v.title)}</h2><ul>${v.lines.map((l) => `<li>${esc(prettyFractions(l))}</li>`).join('')}</ul>`).join('')}
 ${r.notes ? `<h2>Notes</h2><div class="notes">${esc(r.notes)}</div>` : ''}
 ${r.source ? `<div class="foot">From: ${esc(r.source)}</div>` : ''}
+${handwritingDataUri ? `<div class="hw"><h2>Original handwriting</h2><img src="${handwritingDataUri}" alt="The original handwritten recipe"></div>` : ''}
 </div></div></body></html>`.replace(/<ul><\/ul>|<ol[^>]*><\/ol>/g, '');
 }
 

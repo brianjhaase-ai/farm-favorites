@@ -5,7 +5,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setPendingPhoto } from '@/lib/draftStore';
-import { listRecipes } from '@/lib/db';
+import { backupReminderDue } from '@/lib/backup';
+import { getBackupState, listRecipes, snoozeBackupReminder } from '@/lib/db';
 import { CATEGORIES, type Recipe } from '@/lib/types';
 import { Button, Chip } from '@/ui/components';
 import { Gingham } from '@/ui/Gingham';
@@ -19,9 +20,14 @@ export default function Home() {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<string | null>(null);
   const [favOnly, setFavOnly] = useState(false);
+  const [tag, setTag] = useState<string | null>(null);
+  const [remind, setRemind] = useState(false);
 
   useFocusEffect(useCallback(() => {
-    listRecipes().then((r) => { setLoadError(false); setRecipes(r); }).catch(() => { setLoadError(true); setRecipes([]); });
+    listRecipes().then(async (r) => {
+      setLoadError(false); setRecipes(r);
+      try { setRemind(backupReminderDue(await getBackupState(), r.length)); } catch { setRemind(false); }
+    }).catch(() => { setLoadError(true); setRecipes([]); });
   }, []));
 
   // Android can close the app while the camera is open. If a photo is waiting, go finish reading it.
@@ -38,9 +44,10 @@ export default function Home() {
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
     return (recipes ?? []).filter((r) =>
-      (!cat || r.category === cat) && (!favOnly || r.favorite) &&
-      (!s || r.title.toLowerCase().includes(s) || r.ingredients.some((i) => i.toLowerCase().includes(s))));
-  }, [recipes, q, cat, favOnly]);
+      (!cat || r.category === cat) && (!favOnly || r.favorite) && (!tag || r.tags.includes(tag)) &&
+      (!s || r.title.toLowerCase().includes(s) || r.tags.some((t) => t.toLowerCase().includes(s)) || r.ingredients.some((i) => i.toLowerCase().includes(s))));
+  }, [recipes, q, cat, favOnly, tag]);
+  const tags = useMemo(() => [...new Set((recipes ?? []).flatMap((r) => r.tags))].sort((a, b) => a.localeCompare(b)), [recipes]);
   const used = useMemo(() => CATEGORIES.filter((c) => (recipes ?? []).some((r) => r.category === c)), [recipes]);
 
   return (
@@ -76,6 +83,20 @@ export default function Home() {
           {used.map((c) => <Chip key={c} label={c} active={cat === c} onPress={() => setCat(cat === c ? null : c)} />)}
         </ScrollView>
       </View>
+      {tags.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: S.pad, paddingBottom: 10 }}>
+          {tags.map((t) => <Chip key={t} label={`# ${t}`} active={tag === t} onPress={() => setTag(tag === t ? null : t)} />)}
+        </ScrollView>
+      ) : null}
+      {remind ? (
+        <View style={{ marginHorizontal: S.pad, marginBottom: 10, backgroundColor: C.sage, borderRadius: 14, padding: 12, gap: 8 }}>
+          <Text style={T.body}>It has been a while since your last backup. Save a copy so your recipes are safe if you lose or change your phone.</Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button label="Back up now" icon="cloud-upload-outline" style={{ flex: 1 }} onPress={() => router.push('/settings')} />
+            <Button label="Later" kind="ghost" onPress={() => { setRemind(false); void snoozeBackupReminder(Date.now() + 7 * 86_400_000).catch(() => {}); }} />
+          </View>
+        </View>
+      ) : null}
       {recipes === null ? null : recipes.length === 0 ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 }}>
           <View style={{ width: 150, height: 150, borderRadius: 75, backgroundColor: C.sage, alignItems: 'center', justifyContent: 'center' }}>
