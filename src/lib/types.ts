@@ -1,0 +1,31 @@
+import { z } from 'zod';
+
+/** One recipe card. Ingredients and steps are plain lines; a line starting with "# " is a section heading. */
+export const RecipeSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string().default(''),
+  category: z.string().default(''),
+  servings: z.string().default(''),
+  prepTime: z.string().default(''),
+  cookTime: z.string().default(''),
+  ingredients: z.array(z.string()).default([]),
+  steps: z.array(z.string()).default([]),
+  notes: z.string().default(''),
+  source: z.string().default(''),
+  /** File names (not paths) of the original photos, kept in the app's documents folder. */
+  photos: z.array(z.string()).default([]),
+  favorite: z.boolean().default(false),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+export type Recipe = z.infer<typeof RecipeSchema>;
+
+/** What a scan or paste produces before it becomes a saved card. */
+export type RecipeDraft = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'favorite' | 'photos'> & { photos?: string[] };
+
+export const CATEGORIES = ['Breakfast', 'Mains', 'Sides', 'Soups', 'Salads', 'Breads', 'Desserts', 'Canning', 'Drinks', 'Other'];
+
+export function emptyDraft(): RecipeDraft {
+  return { title: '', description: '', category: '', servings: '', prepTime: '', cookTime: '', ingredients: [], steps: [], notes: '', source: '' };
+}

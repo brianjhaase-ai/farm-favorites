@@ -1,0 +1,135 @@
+import type { Recipe, RecipeDraft } from './types';
+
+type Card = Pick<Recipe, 'title' | 'description' | 'category' | 'servings' | 'prepTime' | 'cookTime' | 'ingredients' | 'steps' | 'notes' | 'source'>;
+
+const FRACS: Record<string, string> = { '1/2': '½', '1/3': '⅓', '2/3': '⅔', '1/4': '¼', '3/4': '¾', '1/8': '⅛', '3/8': '⅜', '5/8': '⅝', '7/8': '⅞' };
+/** Show typed fractions the way a recipe card does: "1 1/2 cups" becomes "1½ cups". */
+export function prettyFractions(line: string): string {
+  return line.replace(/(^|[^\d/])(?:(\d+)\s+)?(\d\/\d)(?![\d/])/g, (m, pre: string, whole: string | undefined, frac: string) => {
+    const f = FRACS[frac];
+    return f ? `${pre}${whole ?? ''}${f}` : m;
+  });
+}
+
+export const isHeading = (line: string) => line.startsWith('# ');
+export const headingText = (line: string) => line.slice(2).trim();
+
+/** Split a multi-line text box into clean lines. */
+export function toLines(text: string): string[] {
+  return text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+}
+
+/** Remove list bullets/numbers someone may have typed or a scan produced. */
+export function stripMarker(line: string): string {
+  return line.replace(/^\s*(?:[-*•▪◦]|\d+[.)])\s+/, '').trim();
+}
+
+/** Plain text for texting or email. Readable on any phone, no formatting needed. */
+export function recipeToText(r: Card): string {
+  const out: string[] = [r.title.toUpperCase()];
+  if (r.description) out.push(r.description);
+  const meta = [
+    r.category && r.category,
+    r.servings && `Serves ${r.servings}`,
+    r.prepTime && `Prep ${r.prepTime}`,
+    r.cookTime && `Cook ${r.cookTime}`,
+  ].filter(Boolean);
+  if (meta.length) out.push(meta.join(' | '));
+  if (r.ingredients.length) {
+    out.push('', 'INGREDIENTS');
+    for (const l of r.ingredients) out.push(isHeading(l) ? `\n${headingText(l)}:` : `- ${prettyFractions(l)}`);
+  }
+  if (r.steps.length) {
+    out.push('', 'DIRECTIONS');
+    let n = 0;
+    for (const l of r.steps) {
+      if (isHeading(l)) out.push(`\n${headingText(l)}:`);
+      else out.push(`${++n}. ${prettyFractions(l)}`);
+    }
+  }
+  if (r.notes) out.push('', 'NOTES', r.notes);
+  if (r.source) out.push('', `From: ${r.source}`);
+  out.push('', 'Shared from Farm Favorites');
+  return out.join('\n');
+}
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** A single-recipe card as HTML, used to render the PDF. Print-safe: black on white, big type. */
+export function recipeToHtml(r: Card): string {
+  const meta = [
+    r.category && ['Category', r.category],
+    r.servings && ['Serves', r.servings],
+    r.prepTime && ['Prep', r.prepTime],
+    r.cookTime && ['Cook', r.cookTime],
+  ].filter(Boolean) as string[][];
+  let n = 0;
+  const ingredients = r.ingredients
+    .map((l) => (isHeading(l) ? `</ul><h3>${esc(headingText(l))}</h3><ul>` : `<li>${esc(prettyFractions(l))}</li>`))
+    .join('');
+  const steps = r.steps
+    .map((l) => (isHeading(l) ? `</ol><h3>${esc(headingText(l))}</h3><ol start="${n + 1}">` : (n++, `<li>${esc(prettyFractions(l))}</li>`)))
+    .join('');
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(r.title)}</title>
+<style>
+  @page { margin: 0.6in; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: #1a1a1a; margin: 0; padding: 0; font-size: 14pt; line-height: 1.45; }
+  .card { border: 3px solid #1f3a2e; border-radius: 10px; padding: 22px 26px; }
+  .brand { font: 700 9pt Helvetica, Arial, sans-serif; letter-spacing: 2px; color: #5d7360; text-transform: uppercase; }
+  h1 { font-size: 28pt; margin: 4px 0 6px; color: #1f3a2e; line-height: 1.1; }
+  .desc { font-style: italic; color: #444; margin: 0 0 10px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 22px; border-top: 2px solid #cdd8c6; border-bottom: 2px solid #cdd8c6; padding: 8px 0; margin: 10px 0 14px; font-family: Helvetica, Arial, sans-serif; font-size: 11pt; }
+  .meta b { color: #1f3a2e; }
+  h2 { font: 700 11pt Helvetica, Arial, sans-serif; letter-spacing: 2px; text-transform: uppercase; color: #1f3a2e; margin: 16px 0 6px; }
+  h3 { font: 700 12pt Helvetica, Arial, sans-serif; margin: 10px 0 2px; }
+  ul { margin: 0; padding-left: 22px; } ol { margin: 0; padding-left: 26px; }
+  li { margin: 3px 0; } ol li { margin: 7px 0; }
+  .notes { background: #e4eadf; border-left: 4px solid #cdd8c6; padding: 8px 12px; white-space: pre-wrap; }
+  .foot { margin-top: 16px; font: 9pt Helvetica, Arial, sans-serif; color: #777; }
+</style></head><body><div class="card">
+<div class="brand">Farm Favorites</div>
+<h1>${esc(r.title || 'Untitled recipe')}</h1>
+${r.description ? `<p class="desc">${esc(r.description)}</p>` : ''}
+${meta.length ? `<div class="meta">${meta.map(([k, v]) => `<span><b>${k}:</b> ${esc(v)}</span>`).join('')}</div>` : ''}
+${r.ingredients.length ? `<h2>Ingredients</h2><ul>${ingredients}</ul>` : ''}
+${r.steps.length ? `<h2>Directions</h2><ol>${steps}</ol>` : ''}
+${r.notes ? `<h2>Notes</h2><div class="notes">${esc(r.notes)}</div>` : ''}
+${r.source ? `<div class="foot">From: ${esc(r.source)}</div>` : ''}
+</div></body></html>`.replace(/<ul><\/ul>|<ol[^>]*><\/ol>/g, '');
+}
+
+export function fileSafeName(title: string): string {
+  return (title.trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').slice(0, 60) || 'recipe');
+}
+
+/**
+ * Best-effort split of pasted or dictated recipe text, used when there's no AI key.
+ * Looks for "Ingredients" and "Directions/Instructions/Method" headings; the first line is the title.
+ */
+export function parseRecipeText(raw: string): RecipeDraft {
+  const lines = toLines(raw);
+  const draft: RecipeDraft = { title: '', description: '', category: '', servings: '', prepTime: '', cookTime: '', ingredients: [], steps: [], notes: '', source: '' };
+  let mode: 'top' | 'ing' | 'steps' | 'notes' = 'top';
+  const desc: string[] = [];
+  for (const line of lines) {
+    const key = line.replace(/[:\s]+$/, '').toLowerCase();
+    if (key === 'ingredients') { mode = 'ing'; continue; }
+    if (['directions', 'instructions', 'method', 'steps', 'preparation'].includes(key)) { mode = 'steps'; continue; }
+    if (key === 'notes' || key === 'tips') { mode = 'notes'; continue; }
+    const serves = line.match(/^(?:serves|servings|yield|makes)\s*:?\s*(.+)$/i);
+    if (serves && mode === 'top') { draft.servings = serves[1]; continue; }
+    const prep = line.match(/^prep(?:\s*time)?\s*:?\s*(.+)$/i);
+    if (prep && mode === 'top') { draft.prepTime = prep[1]; continue; }
+    const cook = line.match(/^(?:cook|bake)(?:\s*time)?\s*:?\s*(.+)$/i);
+    if (cook && mode === 'top') { draft.cookTime = cook[1]; continue; }
+    if (mode === 'top') {
+      if (!draft.title) draft.title = line;
+      else desc.push(line);
+    } else if (mode === 'ing') draft.ingredients.push(stripMarker(line));
+    else if (mode === 'steps') draft.steps.push(stripMarker(line));
+    else draft.notes += (draft.notes ? '\n' : '') + line;
+  }
+  draft.description = desc.join(' ');
+  return draft;
+}
