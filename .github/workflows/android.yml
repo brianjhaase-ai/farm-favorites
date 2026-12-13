@@ -104,6 +104,10 @@ jobs:
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
           EXPECTED_CERT_SHA256: ${{ secrets.ANDROID_CERT_SHA256 }}
         run: |
+          # Pasted secrets often carry an invisible character, a newline, or a "NAME=" prefix.
+          # The generated alias and passwords are plain letters and digits, so keep only those.
+          clean() { printf '%s' "$1" | sed 's/^[A-Za-z_]*=//' | tr -cd 'A-Za-z0-9'; }
+          KS_PASS=$(clean "$KS_PASS"); KEY_PASS=$(clean "$KEY_PASS"); KEY_ALIAS=$(clean "$KEY_ALIAS")
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           IN=android/app/build/outputs/apk/release/app-release.apk
           mkdir -p dist
