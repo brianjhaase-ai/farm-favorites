@@ -6,9 +6,11 @@ import React, { useCallback, useRef, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, View } from 'react-native';
 import { deleteRecipe, getRecipe, saveRecipe, setFavorite } from '@/lib/db';
 import { deletePhotos, keepPhoto, photoUri, prepareImage } from '@/lib/photos';
+import { SCALES, scaleRecipe } from '@/lib/scale';
 import { printCard, sharePdf, shareImage, shareText } from '@/lib/shareIo';
 import type { Recipe } from '@/lib/types';
-import { Button } from '@/ui/components';
+import { Button, Chip } from '@/ui/components';
+import { SubstituteSheet } from '@/ui/SubstituteSheet';
 import { ShareSheet, type ShareKind } from '@/ui/ShareSheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RecipeCard, type CardHandle } from '@/ui/RecipeCard';
@@ -22,12 +24,15 @@ export default function RecipeScreen() {
   const cardRef = useRef<CardHandle>(null);
   const [cooking, setCooking] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [factor, setFactor] = useState(1);
+  const [subLine, setSubLine] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
 
   useFocusEffect(useCallback(() => { getRecipe(id).then(setR).catch(() => setR(null)); }, [id]));
 
   if (r === undefined) return null;
   if (r === null) return <Text style={[T.body, { padding: 24 }]}>This recipe could not be found.</Text>;
+  const shown = scaleRecipe(r, factor); // what the card, share and print all use
 
   const exec = async (key: string, fn: () => Promise<void>) => {
     setBusy(key);
@@ -51,8 +56,8 @@ export default function RecipeScreen() {
   };
   const share = (k: ShareKind) => {
     if (k === 'image') void exec('img', sendImage);
-    else if (k === 'pdf') void exec('pdf', () => sharePdf(r));
-    else void exec('txt', () => shareText(r));
+    else if (k === 'pdf') void exec('pdf', () => sharePdf(shown));
+    else void exec('txt', () => shareText(shown));
   };
   const remove = () =>
     Alert.alert('Delete this recipe?', `"${r.title}" and its photos will be removed from this phone.`, [
@@ -78,7 +83,14 @@ export default function RecipeScreen() {
       <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: S.pad, paddingBottom: 24, gap: 14 }}>
         {cooking ? <KeepAwake /> : null}
-        <RecipeCard ref={cardRef} recipe={r} />
+        <View style={{ gap: 8 }}>
+          <Text style={T.eyebrow}>Make more or less</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {SCALES.map((s) => <Chip key={s.label} label={s.label} active={factor === s.value} onPress={() => setFactor(s.value)} />)}
+          </ScrollView>
+          <Text style={T.small}>Tap any ingredient to see substitutes.</Text>
+        </View>
+        <RecipeCard ref={cardRef} recipe={shown} onIngredientPress={setSubLine} />
         <View style={{ gap: 8 }}>
           <Text style={T.eyebrow}>Photos</Text>
           <ScrollView horizontal contentContainerStyle={{ gap: 10, alignItems: 'center' }}>
@@ -93,7 +105,7 @@ export default function RecipeScreen() {
         </View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
           <Button label={cooking ? 'Screen on' : 'Keep screen on'} icon="sunny-outline" kind="ghost" style={{ flex: 1 }} onPress={() => setCooking(!cooking)} />
-          <Button label="Print" icon="print-outline" kind="ghost" onPress={() => void exec('print', () => printCard(r))} />
+          <Button label="Print" icon="print-outline" kind="ghost" onPress={() => void exec('print', () => printCard(shown))} />
         </View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Button label="Delete" icon="trash-outline" kind="danger" style={{ flex: 1 }} onPress={remove} />
@@ -104,6 +116,7 @@ export default function RecipeScreen() {
         <Button label="Edit" icon="create-outline" kind="ghost" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/edit', params: { id: r.id } })} />
       </View>
       </View>
+      <SubstituteSheet line={subLine} recipeTitle={r.title} ingredients={r.ingredients} onClose={() => setSubLine(null)} />
       <ShareSheet visible={sharing} onClose={() => setSharing(false)} onPick={share} />
     </>
   );

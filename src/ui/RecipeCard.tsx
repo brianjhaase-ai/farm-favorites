@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { forwardRef } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Gingham } from './Gingham';
 import { headingText, isHeading, prettyFractions, splitLabel } from '@/lib/format';
 import type { Recipe } from '@/lib/types';
@@ -9,7 +9,7 @@ import { C, T } from './theme';
 
 /** The recipe card: cream paper, forest headings, large readable type. Also what gets captured as the shared image. */
 export type CardHandle = React.ComponentRef<typeof View>;
-export const RecipeCard = forwardRef<CardHandle, { recipe: Recipe }>(function RecipeCard({ recipe: r }, ref) {
+export const RecipeCard = forwardRef<CardHandle, { recipe: Recipe; onIngredientPress?: (line: string) => void }>(function RecipeCard({ recipe: r, onIngredientPress }, ref) {
   const meta = [r.category, r.servings && `Serves ${r.servings}`, r.prepTime && `Prep ${r.prepTime}`, r.cookTime && `Cook ${r.cookTime}`].filter(Boolean) as string[];
   let n = 0;
   return (
@@ -34,10 +34,17 @@ export const RecipeCard = forwardRef<CardHandle, { recipe: Recipe }>(function Re
         isHeading(l) ? (
           <Text key={i} style={[T.body, { fontWeight: '700', color: C.primary, marginTop: 8 }]}>{headingText(l)}</Text>
         ) : (
-          <View key={i} style={{ flexDirection: 'row', gap: 10, marginVertical: 2 }}>
+          <Pressable
+            key={i}
+            disabled={!onIngredientPress}
+            accessibilityRole={onIngredientPress ? 'button' : undefined}
+            accessibilityLabel={onIngredientPress ? `${prettyFractions(l)}. Tap for substitutes.` : undefined}
+            onPress={() => onIngredientPress?.(l)}
+            style={{ flexDirection: 'row', gap: 10, marginVertical: 2 }}
+          >
             <Text style={[T.body, { color: C.sageInk }]}>✦</Text>
             <Text style={[T.body, { flex: 1 }]}>{prettyFractions(l)}</Text>
-          </View>
+          </Pressable>
         ),
       )}
       {r.steps.length ? <Text style={[T.eyebrow, { marginTop: 20, marginBottom: 8 }]}>Directions</Text> : null}
