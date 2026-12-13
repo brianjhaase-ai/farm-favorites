@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { initPhotos } from '@/lib/photos';
+import { startAutoSync } from '@/lib/syncRunner';
 import { FONT_FILES } from '@/ui/fonts';
 import { ThemeProvider as AppThemeProvider, useTheme, usePrefsLoader } from '@/ui/theme';
 import { UpdatePrompt } from '@/ui/UpdatePrompt';
@@ -48,6 +49,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
+  useEffect(() => (ready ? startAutoSync() : undefined), [ready]);
   if (!ready) return null;
   return (
     <SafeAreaProvider>

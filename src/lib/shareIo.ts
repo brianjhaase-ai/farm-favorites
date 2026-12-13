@@ -48,6 +48,6 @@ export async function shareImage(card: React.ComponentRef<typeof View>, title: s
 }
 
 /** Opens the phone's share sheet with the invite, so it can go by text, email or any chat app. */
-export async function inviteFamily(fromName?: string | null): Promise<void> {
-  await Share.share({ message: inviteMessage(fromName), title: 'Join Family Favorites' });
+export async function inviteFamily(fromName?: string | null, code?: string | null): Promise<void> {
+  await Share.share({ message: inviteMessage(fromName, code), title: 'Join Family Favorites' });
 }

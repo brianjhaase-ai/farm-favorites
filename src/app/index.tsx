@@ -1,3 +1,4 @@
+import { onSynced } from '@/lib/changes';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -26,13 +27,15 @@ export default function Home() {
   const [author, setAuthor] = useState<string | null>(null);
   const [me, setMe] = useState<Member | null>(null);
 
-  useFocusEffect(useCallback(() => {
+  const load = useCallback(() => {
     listRecipes().then(async (r) => {
       setLoadError(false); setRecipes(r);
       getMember().then(setMe).catch(() => {});
       try { setRemind(backupReminderDue(await getBackupState(), r.length)); } catch { setRemind(false); }
     }).catch(() => { setLoadError(true); setRecipes([]); });
-  }, []));
+  }, []);
+  useFocusEffect(load);
+  useEffect(() => onSynced(load), [load]);
 
   // Android can close the app while the camera is open. If a photo is waiting, go finish reading it.
   useEffect(() => {

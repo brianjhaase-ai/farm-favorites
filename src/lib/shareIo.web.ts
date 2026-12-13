@@ -42,8 +42,8 @@ export async function shareImage(_card: React.ComponentRef<typeof View>, _title:
 }
 
 
-export async function inviteFamily(fromName?: string | null): Promise<void> {
-  const text = inviteMessage(fromName);
+export async function inviteFamily(fromName?: string | null, code?: string | null): Promise<void> {
+  const text = inviteMessage(fromName, code);
   const nav = globalThis.navigator;
   if (nav.share) {
     try { await nav.share({ title: 'Join Family Favorites', text }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; }

@@ -1,3 +1,4 @@
+import { notifyLocalEdit } from './changes';
 import { SEED_RECIPES } from '../data/seedRecipes';
 import { cleanName, copyOf, isSeedId, stampMine, type MergePlan, type Member } from './family';
 import { pendingSeeds, repairSeed } from './seed';
@@ -92,6 +93,7 @@ export async function saveRecipe(draft: RecipeDraft & { id?: string; favorite?: 
   }
   const db = await getDb();
   await db.putRecipe({ id: recipe.id, json: JSON.stringify(recipe), updatedAt });
+  if (!opts.keepUpdatedAt) notifyLocalEdit();
   return recipe;
 }
 
@@ -101,6 +103,28 @@ export async function deleteRecipe(id: string): Promise<void> {
   await db.deleteRecipe(id);
   const ids = await getDeletedIds();
   if (!ids.includes(id)) await setMeta('deleted_ids', JSON.stringify([...ids, id].slice(-500)));
+  const del = await getDeletes();
+  del[id] = Date.now();
+  await setMeta('sync_deletes', JSON.stringify(Object.fromEntries(Object.entries(del).sort((a, b) => b[1] - a[1]).slice(0, 500))));
+  notifyLocalEdit();
+}
+
+/** When each recipe was deleted on this phone, so the shared box can tell the others. */
+export async function getDeletes(): Promise<Record<string, number>> {
+  try {
+    const v = JSON.parse((await getMeta('sync_deletes')) ?? '{}') as unknown;
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+    return Object.fromEntries(Object.entries(v).filter((e): e is [string, number] => typeof e[1] === 'number'));
+  } catch {
+    return {};
+  }
+}
+
+/** Apply what the shared box sent: add or replace some recipes, drop others. Does not count as a local edit. */
+export async function applySynced(upsert: Recipe[], remove: string[]): Promise<void> {
+  const db = await getDb();
+  if (upsert.length) await db.putMany(upsert.map((r) => ({ id: r.id, json: JSON.stringify(r), updatedAt: r.updatedAt })));
+  for (const id of remove) await db.deleteRecipe(id);
 }
 
 export async function getDeletedIds(): Promise<string[]> {

@@ -3,6 +3,9 @@ import { Alert, ScrollView, View } from 'react-native';
 import { getMember, listRecipes, setMemberName } from '@/lib/db';
 import { describeImport, importPack, sendPack } from '@/lib/familyIo';
 import { inviteFamily } from '@/lib/shareIo';
+import { BOX_URL, connect, getSyncKey, setSyncKey } from '@/lib/sync';
+import { decodeKey, encodeKey } from '@/lib/syncPlan';
+import { getSyncStatus, onSyncStatus, runSync, type SyncStatus } from '@/lib/syncRunner';
 import { Button, Field } from '@/ui/components';
 import { Text } from '@/ui/Text';
 import { S, useTheme } from '@/ui/theme';
@@ -12,6 +15,11 @@ export default function Family() {
   const [busy, setBusy] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [mine, setMine] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [joined, setJoined] = useState<string | null>(null); // the family code word, once connected
+  const [status, setStatus] = useState<SyncStatus>(getSyncStatus());
+  useEffect(() => onSyncStatus(setStatus), []);
+  useEffect(() => { getSyncKey().then((k) => setJoined((k && decodeKey(k)?.code) || null)).catch(() => {}); }, []);
   useEffect(() => {
     getMember().then((m) => { setName(m?.name ?? ''); setMine(m?.name ?? null); }).catch(() => {});
   }, []);
@@ -41,10 +49,38 @@ export default function Family() {
   });
 
 
-  const invite = guard('invite', () => inviteFamily(mine));
+  const invite = guard('invite', () => inviteFamily(mine, joined));
+  const join = guard('join', async () => {
+    const word = code.trim();
+    if (word.length < 6) { Alert.alert('Pick a longer code word', 'Use at least 6 letters or numbers, like "purplebarn". Everyone in the family types the same word.'); return; }
+    await connect(encodeKey(BOX_URL, word), true);
+    setJoined(word); setCode('');
+    await runSync();
+  });
+  const leave = () => Alert.alert('Disconnect from the shared box?', 'Your recipes stay on this phone. You just stop sharing with the family until you connect again.', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Disconnect', style: 'destructive', onPress: () => void setSyncKey(null).then(() => setJoined(null)) },
+  ]);
 
   return (
     <ScrollView contentContainerStyle={{ padding: S.pad, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+      <Text style={[T.h2, { marginBottom: 6 }]}>Shared recipe box</Text>
+      {joined ? (
+        <>
+          <Text style={[T.small, { marginBottom: 12 }]}>Connected. Everyone&apos;s recipes show up here, and yours show up on their phones. Family code word: {joined}</Text>
+          {status.message ? <Text style={[T.small, { marginBottom: 10 }]} accessibilityLiveRegion="polite">{status.message}</Text> : null}
+          <Button label="Sync now" icon="sync-outline" onPress={() => void runSync()} busy={status.state === 'syncing'} />
+          <View style={{ height: 10 }} />
+          <Button label="Disconnect" kind="ghost" onPress={leave} />
+        </>
+      ) : (
+        <>
+          <Text style={[T.small, { marginBottom: 12 }]}>One code word for the whole family puts everyone&apos;s recipes in one place, on every phone. The first person picks the word; everyone else types the same one.</Text>
+          <Field label="Family code word" value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} placeholder="purplebarn" />
+          <Button label="Connect" icon="link-outline" onPress={join} busy={busy === 'join'} disabled={code.trim().length < 6} />
+        </>
+      )}
+      <View style={{ height: 28 }} />
       <Text style={[T.h2, { marginBottom: 6 }]}>1. Invite family</Text>
       <Text style={[T.small, { marginBottom: 12 }]}>Sends a message with the download link. Pick Messages, email, WhatsApp or anything else on your phone.</Text>
       <Button label="Text or email an invite" icon="mail-outline" onPress={invite} busy={busy === 'invite'} />
