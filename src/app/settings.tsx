@@ -1,11 +1,11 @@
 import * as DocumentPicker from 'expo-document-picker';
+import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, Switch, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { makeBackup, makeBackupZip, readBackup } from '@/lib/backup';
 import { pickedBytes, saveAndShareFile } from '@/lib/fileIo';
-import { applyPlan, getMember, listRecipes, markBackedUp, setMemberName } from '@/lib/db';
-import { describeImport, importPack, sendPack } from '@/lib/familyIo';
+import { applyPlan, listRecipes, markBackedUp } from '@/lib/db';
 import { planMerge } from '@/lib/family';
 import { photoExists, photosSize, readPhotos, restorePhoto } from '@/lib/photos';
 import { getApiKey, setApiKey } from '@/lib/secrets';
@@ -19,11 +19,8 @@ export default function Settings() {
   const { C, T, prefs, themeId, setPrefs } = useTheme();
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
-  const [name, setName] = useState('');
-  const [mine, setMine] = useState<string | null>(null);
   useEffect(() => {
     getApiKey().then((k) => setKey(k ?? '')).catch(() => {});
-    getMember().then((m) => { setName(m?.name ?? ''); setMine(m?.name ?? null); }).catch(() => {});
   }, []);
 
   const guard = (name: string, fn: () => Promise<void>) => async () => {
@@ -74,27 +71,6 @@ export default function Settings() {
     const fix = (r: (typeof recipes)[number]) => ({ ...r, photos: r.photos.filter((n) => photoExists(n)) });
     await applyPlan({ ...plan, add: plan.add.map(fix), update: plan.update.map(fix) }); // all or nothing, each keeps its own edit date
     Alert.alert('Restored', `${plan.add.length} recipes added${plan.update.length ? `, ${plan.update.length} updated to the newer copy` : ''}${plan.unchanged ? `, ${plan.unchanged} already up to date` : ''}${photosBack ? `, ${photosBack} photos restored` : ''}${skipped ? `, ${skipped} unreadable skipped` : ''}.`);
-  });
-
-  const saveName = guard('name', async () => {
-    const me = await setMemberName(name);
-    setName(me.name); setMine(me.name);
-    Alert.alert('Saved', `Your recipes now say "Posted by ${me.name}".`);
-  });
-  const send = guard('send', async () => {
-    const recipes = await listRecipes();
-    const hasPhotos = recipes.some((r) => r.photos.length);
-    if (!hasPhotos) { const n = await sendPack(false); Alert.alert('Ready', `${n} recipe${n === 1 ? '' : 's'} in the pack. Send it to your family and ask them to tap "Add recipes from family".`); return; }
-    setBusy(null);
-    Alert.alert('Send my recipes', 'Include your handwriting photos? They make the pack bigger.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Recipes only', onPress: () => void guard('send', async () => { await sendPack(false); })() },
-      { text: 'With photos', onPress: () => void guard('send', async () => { await sendPack(true); })() },
-    ]);
-  });
-  const receive = guard('receive', async () => {
-    const r = await importPack();
-    if (r) Alert.alert('Added', describeImport(r));
   });
 
   const update = guard('update', async () => {
@@ -153,17 +129,8 @@ export default function Settings() {
       <Button label="Save key" onPress={saveKey} busy={busy === 'key'} />
       <View style={{ height: 28 }} />
       <Text style={[T.h2, { marginBottom: 6 }]}>Our family</Text>
-      <Text style={[T.small, { marginBottom: 12 }]}>
-        Share your recipes with family and see theirs, each marked &quot;Posted by&quot; with the name that posted it. Send your pack in the family group chat; when someone sends theirs, tap Add recipes from family and pick the file. Recipes you mark private are never sent.
-      </Text>
-      <Field label="Your name for the family" value={name} onChangeText={setName} placeholder="Grandma Sue" autoCapitalize="words" maxLength={30} />
-      <Button label={mine ? 'Change my name' : 'Save my name'} icon="person-outline" kind="ghost" onPress={saveName} busy={busy === 'name'} disabled={!name.trim() || name.trim() === mine} />
-      <View style={{ height: 10 }} />
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button label="Send my recipes" icon="paper-plane-outline" style={{ flex: 1 }} onPress={send} busy={busy === 'send'} disabled={!mine} />
-        <Button label="Add recipes from family" icon="download-outline" kind="ghost" style={{ flex: 1 }} onPress={receive} busy={busy === 'receive'} />
-      </View>
-      {!mine ? <Text style={[T.small, { marginTop: 8 }]}>Save your name first to send recipes.</Text> : null}
+      <Text style={[T.small, { marginBottom: 12 }]}>Invite family to the app, and swap recipes with them.</Text>
+      <Button label="Invite and share with family" icon="people-outline" onPress={() => router.push('/family')} />
       <View style={{ height: 28 }} />
       <Text style={[T.h2, { marginBottom: 6 }]}>Backup</Text>
       <Text style={[T.small, { marginBottom: 12 }]}>Save a copy of all your recipes, with your handwriting photos if you like, to Drive, Files or email. Do this once in a while, and before changing phones.</Text>

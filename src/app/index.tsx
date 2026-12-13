@@ -65,6 +65,9 @@ export default function Home() {
           <Text style={T.brand}>Family Favorites</Text>
           <Text style={[T.small, { marginTop: -2 }]}>Our family&apos;s recipe box</Text>
         </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Family: invite and share" onPress={() => router.push('/family')} hitSlop={12} style={{ padding: 6 }}>
+          <Ionicons name="people-outline" size={28} color={C.accent} />
+        </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => router.push('/settings')} hitSlop={12} style={{ padding: 6 }}>
           <Ionicons name="settings-outline" size={26} color={C.accent} />
         </Pressable>

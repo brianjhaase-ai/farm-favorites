@@ -7,6 +7,7 @@ import RNShare from 'react-native-share';
 import { captureRef } from 'react-native-view-shot';
 import { recipeToHtml, recipeToText, shareCaption } from './format';
 import { photoDataUri } from './photos';
+import { inviteMessage } from './invite';
 import type { Recipe } from './types';
 
 /**
@@ -44,4 +45,9 @@ export async function printCard(r: Recipe, handwriting?: string): Promise<void> 
 export async function shareImage(card: React.ComponentRef<typeof View>, title: string): Promise<void> {
   const uri = await captureRef(card, { format: 'jpg', quality: 0.92, result: 'tmpfile' });
   await shareFile(uri, 'image/jpeg', title);
+}
+
+/** Opens the phone's share sheet with the invite, so it can go by text, email or any chat app. */
+export async function inviteFamily(fromName?: string | null): Promise<void> {
+  await Share.share({ message: inviteMessage(fromName), title: 'Join Family Favorites' });
 }

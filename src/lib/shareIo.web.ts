@@ -2,6 +2,7 @@ import type React from 'react';
 import type { View } from 'react-native';
 import { recipeToHtml, recipeToText } from './format';
 import { photoDataUri } from './photos';
+import { inviteMessage } from './invite';
 import type { Recipe } from './types';
 
 /** Open the browser's print dialog for a recipe; "Save as PDF" is one of its choices. */
@@ -40,3 +41,12 @@ export async function shareImage(_card: React.ComponentRef<typeof View>, _title:
   throw new Error('Sending as a picture is not available in the web app. Use PDF or plain text.');
 }
 
+
+export async function inviteFamily(fromName?: string | null): Promise<void> {
+  const text = inviteMessage(fromName);
+  const nav = globalThis.navigator;
+  if (nav.share) {
+    try { await nav.share({ title: 'Join Family Favorites', text }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; }
+  }
+  await nav.clipboard.writeText(text);
+}
