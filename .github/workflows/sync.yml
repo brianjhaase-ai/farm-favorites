@@ -21,6 +21,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Register a free workers.dev address (first time only)
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
+        run: |
+          H="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          ACC=$(curl -fsS -H "$H" https://api.cloudflare.com/client/v4/accounts | jq -r '.result[0].id')
+          [ -n "$ACC" ] && [ "$ACC" != null ] || { echo "Could not read the Cloudflare account"; exit 1; }
+          CUR=$(curl -fsS -H "$H" "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/subdomain" | jq -r '.result.subdomain // empty')
+          if [ -z "$CUR" ]; then
+            for n in haase-family haase-family-recipes haase-recipes-$RANDOM; do
+              if curl -fsS -X PUT -H "$H" -H 'content-type: application/json' -d "{\"subdomain\":\"$n\"}" "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/subdomain" >/dev/null; then echo "Registered $n"; break; fi
+            done
+          else echo "Already registered: $CUR"; fi
       - name: Deploy
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
         working-directory: sync
