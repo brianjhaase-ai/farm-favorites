@@ -6,7 +6,8 @@ import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setPendingPhoto } from '@/lib/draftStore';
 import { backupReminderDue } from '@/lib/backup';
-import { getBackupState, listRecipes, snoozeBackupReminder } from '@/lib/db';
+import { getBackupState, getMember, listRecipes, snoozeBackupReminder } from '@/lib/db';
+import { authorsOf, type Member } from '@/lib/family';
 import { CATEGORIES, type Recipe } from '@/lib/types';
 import { Button, Chip } from '@/ui/components';
 import { Gingham } from '@/ui/Gingham';
@@ -22,10 +23,13 @@ export default function Home() {
   const [favOnly, setFavOnly] = useState(false);
   const [tag, setTag] = useState<string | null>(null);
   const [remind, setRemind] = useState(false);
+  const [author, setAuthor] = useState<string | null>(null);
+  const [me, setMe] = useState<Member | null>(null);
 
   useFocusEffect(useCallback(() => {
     listRecipes().then(async (r) => {
       setLoadError(false); setRecipes(r);
+      getMember().then(setMe).catch(() => {});
       try { setRemind(backupReminderDue(await getBackupState(), r.length)); } catch { setRemind(false); }
     }).catch(() => { setLoadError(true); setRecipes([]); });
   }, []));
@@ -44,10 +48,11 @@ export default function Home() {
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
     return (recipes ?? []).filter((r) =>
-      (!cat || r.category === cat) && (!favOnly || r.favorite) && (!tag || r.tags.includes(tag)) &&
-      (!s || r.title.toLowerCase().includes(s) || r.tags.some((t) => t.toLowerCase().includes(s)) || r.ingredients.some((i) => i.toLowerCase().includes(s))));
-  }, [recipes, q, cat, favOnly, tag]);
+      (!cat || r.category === cat) && (!favOnly || r.favorite) && (!tag || r.tags.includes(tag)) && (!author || r.authorId === author) &&
+      (!s || r.title.toLowerCase().includes(s) || r.tags.some((t) => t.toLowerCase().includes(s)) || r.authorName.toLowerCase().includes(s) || r.ingredients.some((i) => i.toLowerCase().includes(s))));
+  }, [recipes, q, cat, favOnly, tag, author]);
   const tags = useMemo(() => [...new Set((recipes ?? []).flatMap((r) => r.tags))].sort((a, b) => a.localeCompare(b)), [recipes]);
+  const authors = useMemo(() => authorsOf(recipes ?? []), [recipes]);
   const used = useMemo(() => CATEGORIES.filter((c) => (recipes ?? []).some((r) => r.category === c)), [recipes]);
 
   return (
@@ -65,15 +70,15 @@ export default function Home() {
         </Pressable>
       </View>
       <View style={{ paddingHorizontal: S.pad, paddingTop: 14 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.white, borderRadius: 999, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.white, borderRadius: 999, borderWidth: 1, borderColor: C.edge, paddingHorizontal: 16 }}>
           <Ionicons name="search" size={18} color={C.muted} />
           <TextInput
             accessibilityLabel="Search recipes"
             value={q}
             onChangeText={setQ}
-            placeholder="Search by name or ingredient"
+            placeholder="Search by name, ingredient or person"
             placeholderTextColor={C.muted}
-            style={{ flex: 1, color: C.ink, fontSize: 16, paddingVertical: 12, paddingLeft: 8 }}
+            style={{ flex: 1, color: C.ink, fontSize: 18, paddingVertical: 12, paddingLeft: 8 }}
           />
         </View>
       </View>
@@ -86,6 +91,11 @@ export default function Home() {
       {tags.length ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: S.pad, paddingBottom: 10 }}>
           {tags.map((t) => <Chip key={t} label={`# ${t}`} active={tag === t} onPress={() => setTag(tag === t ? null : t)} />)}
+        </ScrollView>
+      ) : null}
+      {authors.length > 1 || (authors.length === 1 && authors[0].id !== me?.id) ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: S.pad, paddingBottom: 10 }}>
+          {authors.map((a) => <Chip key={a.id} label={`Posted by ${a.id === me?.id ? 'me' : a.name}`} active={author === a.id} onPress={() => setAuthor(author === a.id ? null : a.id)} />)}
         </ScrollView>
       ) : null}
       {remind ? (
@@ -109,7 +119,7 @@ export default function Home() {
         <FlatList
           data={shown}
           keyExtractor={(r) => r.id}
-          contentContainerStyle={{ paddingHorizontal: S.pad, paddingBottom: 130, gap: 12 }}
+          contentContainerStyle={{ paddingHorizontal: S.pad, paddingBottom: insets.bottom + 120, gap: 12 }}
           ListEmptyComponent={<Text style={[T.body, { textAlign: 'center', marginTop: 40, color: C.muted }]}>No recipes match.</Text>}
           renderItem={({ item }) => (
             <Pressable
@@ -125,6 +135,7 @@ export default function Home() {
               <Text style={[T.small, { marginTop: 4 }]} numberOfLines={1}>
                 {[item.category, item.servings && `Serves ${item.servings}`, item.cookTime].filter(Boolean).join('  ·  ') || `${item.ingredients.length} ingredients`}
               </Text>
+              {item.authorName ? <Text style={[T.small, { marginTop: 2, color: C.primary, fontWeight: '600' }]}>Posted by {item.authorId === me?.id ? 'me' : item.authorName}</Text> : null}
             </Pressable>
           )}
         />

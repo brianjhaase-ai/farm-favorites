@@ -46,6 +46,28 @@ export function createTimerStore(deps: TimerDeps) {
   let n = 0;
   const listeners = new Set<() => void>();
   const emit = () => { timers = [...timers]; listeners.forEach((l) => l()); };
+  // Alarm changes for one timer run one after another, so quick taps never leave a stray alarm behind.
+  const queues = new Map<string, Promise<void>>();
+  const enqueue = (id: string, job: () => Promise<void>): Promise<void> => {
+    const next = (queues.get(id) ?? Promise.resolve()).then(job, job);
+    queues.set(id, next);
+    void next.finally(() => { if (queues.get(id) === next) queues.delete(id); });
+    return next;
+  };
+  const gone = new Map<string, Timer>(); // stopped timers whose alarm still has to be cancelled
+  const alive = (id: string) => timers.some((x) => x.id === id);
+  /** Replace the alarm with one that matches the timer's end time right now; drop it if the timer is gone. */
+  const resync = async (id: string) => {
+    const t = timers.find((x) => x.id === id) ?? gone.get(id);
+    if (t?.notifId) { const old = t.notifId; t.notifId = null; await deps.cancel(old).catch(() => {}); }
+    gone.delete(id);
+    const cur = timers.find((x) => x.id === id);
+    if (!cur || cur.finished) return;
+    const secs = Math.max(1, Math.ceil((cur.endsAt - deps.now()) / 1000));
+    const nid = await deps.schedule(cur.label, secs).catch(() => null);
+    if (nid && alive(id)) timers.find((x) => x.id === id)!.notifId = nid;
+    else if (nid) await deps.cancel(nid).catch(() => {}); // stopped while the alarm was being set
+  };
 
   return {
     get: () => timers,
@@ -54,25 +76,25 @@ export function createTimerStore(deps: TimerDeps) {
       const t: Timer = { id: `t${++n}`, label, endsAt: deps.now() + seconds * 1000, notifId: null, finished: false };
       timers = [...timers, t];
       emit();
-      t.notifId = await deps.schedule(label, seconds).catch(() => null);
+      await enqueue(t.id, () => resync(t.id));
       return t;
     },
-    /** Add (or take away) time. A finished timer restarts from now. */
+    /** Add (or take away) time. A finished timer restarts from now. Two quick taps add up. */
     async adjust(id: string, deltaSeconds: number) {
       const t = timers.find((x) => x.id === id);
       if (!t) return;
-      if (t.notifId) await deps.cancel(t.notifId).catch(() => {});
       const base = t.finished ? deps.now() : t.endsAt;
       t.endsAt = Math.max(deps.now() + 1000, base + deltaSeconds * 1000);
       t.finished = false;
-      t.notifId = await deps.schedule(t.label, Math.ceil((t.endsAt - deps.now()) / 1000)).catch(() => null);
       emit();
+      await enqueue(id, () => resync(id));
     },
     async stop(id: string) {
       const t = timers.find((x) => x.id === id);
+      if (t) gone.set(id, t);
       timers = timers.filter((x) => x.id !== id);
-      if (t?.notifId) await deps.cancel(t.notifId).catch(() => {});
       emit();
+      await enqueue(id, () => resync(id)); // timer is gone, so this only cancels what is set
     },
     /** Called once a second: marks timers whose time is up. Returns the ones that just finished. */
     tick(): Timer[] {

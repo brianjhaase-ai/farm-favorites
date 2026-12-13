@@ -55,12 +55,21 @@ jobs:
         run: |
           PKG=$(node -p "require('./package.json').version")
           RELEASE=false
+          V="0.0.${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             V="${GITHUB_REF#refs/tags/v}"; RELEASE=true
-          elif [ "$HAS_SIGNING" = "true" ] && ! git ls-remote --exit-code --tags origin "refs/tags/v$PKG" >/dev/null; then
-            V="$PKG"; RELEASE=true
-          else
-            V="0.0.${GITHUB_RUN_NUMBER}"
+          elif [ "$HAS_SIGNING" = "true" ] && { [ "$GITHUB_REF" = "refs/heads/main" ] || [ "$GITHUB_REF" = "refs/heads/claude/youthful-brahmagupta-ev3zxq" ]; }; then
+            # Only these two branches can publish a release, so a stray feature branch never reaches the family's phones.
+            set +e
+            git ls-remote --exit-code --tags origin "refs/tags/v$PKG" >/dev/null
+            RC=$?
+            set -e
+            if [ "$RC" = "2" ]; then
+              V="$PKG"; RELEASE=true          # the check worked and there is no such release yet
+            elif [ "$RC" != "0" ]; then
+              echo "::error::Could not check whether v$PKG already exists (git exit $RC). Not releasing; re-run the job."
+              exit 1
+            fi
           fi
           IFS='.' read -r MA MI PA <<< "$V"
           CODE=$(( ${MA:-0} * 1000000 + ${MI:-0} * 1000 + ${PA:-0} ))
@@ -148,6 +157,7 @@ jobs:
         if: steps.version.outputs.release == 'true'
         uses: softprops/action-gh-release@v2
         with:
+          overwrite_files: false
           tag_name: v${{ steps.version.outputs.version }}
           target_commitish: ${{ github.sha }}
           name: Farm Favorites ${{ steps.version.outputs.version }}

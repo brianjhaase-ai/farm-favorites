@@ -40,9 +40,9 @@ export const RecipeCard = forwardRef<CardHandle, { recipe: Recipe; onIngredientP
             accessibilityRole={onIngredientPress ? 'button' : undefined}
             accessibilityLabel={onIngredientPress ? `${prettyFractions(l)}. Tap for substitutes.` : undefined}
             onPress={() => onIngredientPress?.(l)}
-            style={{ flexDirection: 'row', gap: 10, marginVertical: 2 }}
+            style={{ flexDirection: 'row', gap: 10, marginVertical: 2, minHeight: onIngredientPress ? 44 : undefined, alignItems: 'center' }}
           >
-            <Text style={[T.body, { color: C.sageInk }]}>✦</Text>
+            <Text importantForAccessibility="no" style={[T.body, { color: C.sageInk }]}>✦</Text>
             <Text style={[T.body, { flex: 1 }]}>{prettyFractions(l)}</Text>
           </Pressable>
         ),
@@ -52,7 +52,7 @@ export const RecipeCard = forwardRef<CardHandle, { recipe: Recipe; onIngredientP
         isHeading(l) ? (
           <Text key={i} style={[T.body, { fontWeight: '700', color: C.primary, marginTop: 8 }]}>{headingText(l)}</Text>
         ) : (
-          <View key={i} style={{ flexDirection: 'row', gap: 12, marginVertical: 5 }}>
+          <View key={i} accessible accessibilityLabel={`Step ${n + 1}. ${prettyFractions(l)}`} style={{ flexDirection: 'row', gap: 12, marginVertical: 5 }}>
             <Text style={{ color: C.primary, fontFamily: 'CormorantGaramond_700Bold', fontSize: 22, width: 24, lineHeight: 26 }}>{++n}</Text>
             <Text style={[T.body, { flex: 1 }]}>{prettyFractions(l)}</Text>
           </View>

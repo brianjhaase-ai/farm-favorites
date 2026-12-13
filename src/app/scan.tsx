@@ -1,6 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 import { setDraftPhoto, setPendingDraft, takePendingPhoto } from '@/lib/draftStore';
 import { parseRecipeText } from '@/lib/format';
@@ -15,6 +15,8 @@ export default function ScanScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [hasKey, setHasKey] = useState(true);
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
 
   useEffect(() => {
     getApiKey().then((k) => setHasKey(!!k)).catch(() => {});
@@ -22,13 +24,14 @@ export default function ScanScreen() {
     if (waiting) void handlePhoto(waiting);
   }, []);
 
-  async function handlePhoto(uri: string) {
+  async function handlePhoto(uri: string, size?: { width: number; height: number }) {
     const key = await getApiKey();
     if (!key) { Alert.alert('Add your key first', 'Reading handwriting needs an Anthropic key. Add it in Settings, or paste the recipe text below.'); return; }
     setBusy('Reading your recipe…');
     try {
-      const img = await prepareImage(uri);
+      const img = await prepareImage(uri, 1568, true, size);
       const draft = await readRecipe(key, { kind: 'image', base64: img.base64, mediaType: 'image/jpeg' });
+      if (!alive.current) return; // you left the screen while it was reading
       setPendingDraft(draft);
       setDraftPhoto(img.uri); // copied to permanent storage only when the recipe is saved
       router.replace('/edit');
@@ -43,11 +46,11 @@ export default function ScanScreen() {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) { Alert.alert('Camera is off', 'Allow the camera in Android settings to photograph recipes, or choose a photo instead.'); return; }
     const res = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.9 });
-    if (!res.canceled) await handlePhoto(res.assets[0].uri);
+    if (!res.canceled) await handlePhoto(res.assets[0].uri, res.assets[0]);
   };
   const library = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
-    if (!res.canceled) await handlePhoto(res.assets[0].uri);
+    if (!res.canceled) await handlePhoto(res.assets[0].uri, res.assets[0]);
   };
 
   const usePaste = async () => {
@@ -55,9 +58,18 @@ export default function ScanScreen() {
     const key = await getApiKey();
     setBusy('Organizing your recipe…');
     try {
-      const draft = key ? await readRecipe(key, { kind: 'text', text }).catch(() => parseRecipeText(text)) : parseRecipeText(text);
+      // A rejected key or a rate limit is worth telling about; only trouble reaching Claude falls back to the simple reader.
+      const draft = key
+        ? await readRecipe(key, { kind: 'text', text }).catch((e: Error) => {
+            if (/key was rejected|Too many requests/.test(e.message)) throw e;
+            return parseRecipeText(text);
+          })
+        : parseRecipeText(text);
+      if (!alive.current) return;
       setPendingDraft(draft);
       router.replace('/edit');
+    } catch (e) {
+      Alert.alert('Could not read the text', (e as Error).message);
     } finally {
       setBusy(null);
     }

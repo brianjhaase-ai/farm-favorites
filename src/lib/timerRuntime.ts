@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { Vibration } from 'react-native';
+import { AccessibilityInfo, Vibration } from 'react-native';
 import { cancelTimerNotification, scheduleTimerNotification } from './notify';
 import { createTimerStore } from './timers';
 
@@ -11,7 +11,11 @@ export function useTimers() {
   const list = useSyncExternalStore(timerStore.subscribe, timerStore.get);
   useEffect(() => {
     const id = setInterval(() => {
-      if (timerStore.tick().length) Vibration.vibrate([0, 500, 300, 500, 300, 500]);
+      const done = timerStore.tick();
+      if (done.length) {
+        Vibration.vibrate([0, 500, 300, 500, 300, 500]);
+        AccessibilityInfo.announceForAccessibility(`Timer done: ${done.map((t) => t.label).join(', ')}`);
+      }
     }, 1000);
     return () => clearInterval(id);
   }, []);

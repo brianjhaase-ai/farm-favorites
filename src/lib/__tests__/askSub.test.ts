@@ -20,7 +20,7 @@ describe('ask for a substitute', () => {
   it('explains failures in plain words', async () => {
     await expect(askSubstitute('k', q, ok({}, 401))).rejects.toThrow(/key was rejected/);
     await expect(askSubstitute('k', q, ok({}, 429))).rejects.toThrow(/Too many/);
-    await expect(askSubstitute('k', q, ok({}, 500))).rejects.toThrow(/failed \(500\)/);
+    await expect(askSubstitute('k', q, ok({}, 500))).rejects.toThrow(/busy/);
     await expect(askSubstitute('k', q, ok({ stop_reason: 'refusal', content: [] }))).rejects.toThrow(/reword/);
     await expect(askSubstitute('k', q, ok({ stop_reason: 'end_turn', content: [] }))).rejects.toThrow(/No answer/);
   });

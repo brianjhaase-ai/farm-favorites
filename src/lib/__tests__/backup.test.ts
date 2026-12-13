@@ -4,7 +4,7 @@ import type { Recipe } from '../types';
 
 const recipe = (over: Partial<Recipe> = {}): Recipe => ({
   id: 'a1', title: 'Muffins', description: '', category: 'Breads', tags: ['Weeknight'], servings: '12', prepTime: '', cookTime: '', ingredients: ['2 eggs'], steps: ['Bake'],
-  variations: [], notes: '', source: '', photos: ['p1.jpg'], favorite: false, createdAt: 1, updatedAt: 2, ...over,
+  variations: [], notes: '', source: '', photos: ['p1.jpg'], favorite: false, authorId: '', authorName: '', private: false, copiedFrom: '', createdAt: 1, updatedAt: 2, ...over,
 });
 
 describe('backup', () => {

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useKeepAwake } from 'expo-keep-awake';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -84,7 +84,7 @@ export default function CookMode() {
       <View style={{ flexDirection: 'row', gap: 10, padding: S.pad, paddingBottom: insets.bottom + S.pad, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.bg }}>
         <Button label="Back" icon="chevron-back" kind="ghost" disabled={i === 0} onPress={() => setI(Math.max(0, i - 1))} style={{ flex: 1 }} />
         <Button label="Ingredients" icon="list-outline" kind="ghost" onPress={() => setShowIng(true)} style={{ flex: 1.4 }} />
-        <Button label={i >= steps.length - 1 ? 'Done' : 'Next'} icon={i >= steps.length - 1 ? 'checkmark' : 'chevron-forward'} disabled={i >= steps.length - 1} onPress={() => setI(Math.min(steps.length - 1, i + 1))} style={{ flex: 1 }} />
+        <Button label={i >= steps.length - 1 ? 'Done' : 'Next'} icon={i >= steps.length - 1 ? 'checkmark' : 'chevron-forward'} onPress={() => (i >= steps.length - 1 ? router.back() : setI(i + 1))} style={{ flex: 1 }} />
       </View>
 
       <Modal transparent animationType="slide" visible={showIng} onRequestClose={() => setShowIng(false)}>

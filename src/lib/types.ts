@@ -20,6 +20,13 @@ export const RecipeSchema = z.object({
   /** File names (not paths) of the original photos, kept in the app's documents folder. */
   photos: z.array(z.string()).default([]),
   favorite: z.boolean().default(false),
+  /** Who posted it. Empty on older recipes and the starter recipes. */
+  authorId: z.string().default(''),
+  authorName: z.string().default(''),
+  /** Kept off the family packs when true. */
+  private: z.boolean().default(false),
+  /** Id of the family recipe this is a personal copy of. */
+  copiedFrom: z.string().default(''),
   createdAt: z.number(),
   updatedAt: z.number(),
 });
@@ -27,7 +34,7 @@ export type Recipe = z.infer<typeof RecipeSchema>;
 
 /** What a scan or paste produces before it becomes a saved card. */
 export type Variation = Recipe['variations'][number];
-export type RecipeDraft = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'favorite' | 'photos' | 'variations' | 'tags'> & { photos?: string[]; variations?: Variation[]; tags?: string[] };
+export type RecipeDraft = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'favorite' | 'photos' | 'variations' | 'tags' | 'authorId' | 'authorName' | 'private' | 'copiedFrom'> & { photos?: string[]; variations?: Variation[]; tags?: string[]; authorId?: string; authorName?: string; private?: boolean; copiedFrom?: string };
 
 export const CATEGORIES = ['Breakfast', 'Mains', 'Sides', 'Soups', 'Salads', 'Breads', 'Desserts', 'Canning', 'Drinks', 'Other'];
 

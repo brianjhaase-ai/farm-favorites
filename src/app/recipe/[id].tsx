@@ -3,7 +3,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, View } from 'react-native';
-import { deleteRecipe, getRecipe, saveRecipe, setFavorite } from '@/lib/db';
+import { copyToMine, deleteRecipe, getMember, getRecipe, saveRecipe, setFavorite } from '@/lib/db';
+import { canEdit, type Member } from '@/lib/family';
 import { deletePhotos, keepPhoto, photoUri, prepareImage } from '@/lib/photos';
 import { SCALES, scaleRecipe } from '@/lib/scale';
 import { printCard, sharePdf, shareImage, shareText } from '@/lib/shareIo';
@@ -27,9 +28,10 @@ export default function RecipeScreen() {
   const [withHw, setWithHw] = useState(false);
   const [hw, setHw] = useState<{ uri: string; aspect: number } | null>(null);
   const hwLoaded = useRef<(() => void) | null>(null);
+  const [me, setMe] = useState<Member | null>(null);
   const insets = useSafeAreaInsets();
 
-  useFocusEffect(useCallback(() => { getRecipe(id).then(setR).catch(() => setR(null)); }, [id]));
+  useFocusEffect(useCallback(() => { getRecipe(id).then(setR).catch(() => setR(null)); getMember().then(setMe).catch(() => {}); }, [id]));
 
   if (r === undefined) return null;
   if (r === null) return <Text style={[T.body, { padding: 24 }]}>This recipe could not be found.</Text>;
@@ -46,6 +48,11 @@ export default function RecipeScreen() {
     const img = await prepareImage(res.assets[0].uri, 1568, false);
     const saved = await saveRecipe({ ...r, photos: [...r.photos, keepPhoto(img.uri)] });
     setR(saved);
+  };
+  const mineToEdit = canEdit(r, me);
+  const makeCopy = async () => {
+    const mine = await copyToMine(r);
+    router.replace({ pathname: '/edit', params: { id: mine.id } });
   };
   const removePhoto = (name: string) =>
     Alert.alert('Remove this photo?', 'It will be removed from this phone.', [
@@ -92,6 +99,9 @@ export default function RecipeScreen() {
       }} />
       <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: S.pad, paddingBottom: 24, gap: 14 }}>
+        {r.authorName ? (
+          <Text style={{ color: C.primary, fontWeight: '700', fontSize: 16 }}>Posted by {r.authorId === me?.id ? 'me' : r.authorName}{r.copiedFrom ? ' (my copy of a family recipe)' : ''}</Text>
+        ) : null}
         {r.tags.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {r.tags.map((t) => <Text key={t} style={{ color: C.primary, fontWeight: '600', fontSize: 13, backgroundColor: C.sage, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 99, overflow: 'hidden' }}># {t}</Text>)}
@@ -109,13 +119,14 @@ export default function RecipeScreen() {
           <Text style={T.eyebrow}>Photos</Text>
           <ScrollView horizontal contentContainerStyle={{ gap: 10, alignItems: 'center' }}>
             {r.photos.map((p) => (
-              <Pressable key={p} accessibilityRole="button" accessibilityLabel={`Photo of ${r.title}. Tap to see it full size. Press and hold to remove.`} onPress={() => router.push({ pathname: '/photo', params: { name: p } })} onLongPress={() => removePhoto(p)}>
+              <Pressable key={p} accessibilityRole="button" accessibilityLabel={`Photo of ${r.title}. Tap to see it full size. Press and hold to remove.`} onPress={() => router.push({ pathname: '/photo', params: { name: p } })} onLongPress={mineToEdit ? () => removePhoto(p) : undefined}
+                accessibilityActions={mineToEdit ? [{ name: 'delete', label: 'Remove photo' }] : undefined} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'delete') removePhoto(p); }}>
                 <Image source={{ uri: photoUri(p) }} style={{ width: 150, height: 200, borderRadius: 12 }} />
               </Pressable>
             ))}
-            <Button label="Add photo" icon="add-circle-outline" kind="ghost" onPress={() => void exec('photo', addPhoto)} busy={busy === 'photo'} />
+            {mineToEdit ? <Button label="Add photo" icon="add-circle-outline" kind="ghost" onPress={() => void exec('photo', addPhoto)} busy={busy === 'photo'} /> : null}
           </ScrollView>
-          {r.photos.length ? <Text style={T.small}>Tap a photo to see it full size and zoom in. Press and hold to remove it.</Text> : null}
+          {r.photos.length ? <Text style={T.small}>Tap a photo to see it full size and zoom in.{mineToEdit ? ' Press and hold to remove it.' : ''}</Text> : null}
         </View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
           <Button label="Cook mode" icon="restaurant-outline" kind="ghost" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/cook/[id]', params: { id: r.id, scale: String(factor) } })} />
@@ -127,7 +138,9 @@ export default function RecipeScreen() {
       </ScrollView>
       <View style={{ flexDirection: 'row', gap: 10, padding: S.pad, paddingBottom: insets.bottom + S.pad, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line }}>
         <Button label="Share" icon="share-social" busy={busy === 'img' || busy === 'pdf' || busy === 'txt'} style={{ flex: 2 }} onPress={() => setSharing(true)} />
-        <Button label="Edit" icon="create-outline" kind="ghost" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/edit', params: { id: r.id } })} />
+        {mineToEdit
+          ? <Button label="Edit" icon="create-outline" kind="ghost" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/edit', params: { id: r.id } })} />
+          : <Button label="Make my copy" icon="copy-outline" kind="ghost" style={{ flex: 1 }} onPress={safe(makeCopy)} />}
       </View>
       </View>
       <SubstituteSheet line={subLine} recipeTitle={r.title} ingredients={r.ingredients} onClose={() => setSubLine(null)} />

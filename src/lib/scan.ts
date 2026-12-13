@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { callClaude } from './claude';
 import { stripMarker } from './format';
 import type { RecipeDraft } from './types';
 
@@ -58,19 +59,8 @@ export async function readRecipe(apiKey: string, src: Source, fetchFn: typeof fe
           { type: 'text', text: PROMPT },
         ]
       : [{ type: 'text', text: `${PROMPT}\n\nRecipe text:\n${src.text}` }];
-  const res = await fetchFn('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: SCAN_MODEL, max_tokens: 8000, messages: [{ role: 'user', content }] }),
-  });
-  if (!res.ok) {
-    if (res.status === 401) throw new Error('Your Anthropic key was rejected. Check it in Settings.');
-    if (res.status === 429) throw new Error('Too many requests right now. Wait a minute and try again.');
-    throw new Error(`Scan failed (${res.status}).`);
-  }
-  const body = (await res.json()) as { stop_reason?: string; content?: { type: string; text?: string }[] };
-  if (body.stop_reason === 'max_tokens') throw new Error('That recipe was too long to read in one go. Try a closer photo of part of it.');
-  if (body.stop_reason === 'refusal') throw new Error("The photo couldn't be read. Try a clearer picture of the recipe.");
-  const text = (body.content ?? []).filter((b) => b.type === 'text').map((b) => b.text ?? '').join('\n');
-  return parseScanReply(text);
+  const r = await callClaude({ apiKey, model: SCAN_MODEL, content, maxTokens: 8000, effort: 'low', what: 'Scan' }, fetchFn);
+  if (r.stopReason === 'max_tokens') throw new Error('That recipe was too long to read in one go. Try a closer photo of part of it.');
+  if (r.stopReason === 'refusal') throw new Error("The photo couldn't be read. Try a clearer picture of the recipe.");
+  return parseScanReply(r.text);
 }

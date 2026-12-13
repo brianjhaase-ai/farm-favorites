@@ -20,7 +20,7 @@ const config: ExpoConfig = {
     adaptiveIcon: { backgroundColor: '#fbf4e6', foregroundImage: './assets/images/android-icon-foreground.png' },
     predictiveBackGestureEnabled: false,
     // Lets the app hand a downloaded update to Android's installer (you still confirm it).
-    permissions: ['android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.CAMERA', 'android.permission.POST_NOTIFICATIONS', 'android.permission.VIBRATE'],
+    permissions: ['android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.CAMERA', 'android.permission.POST_NOTIFICATIONS', 'android.permission.VIBRATE', 'android.permission.USE_EXACT_ALARM'],
     blockedPermissions: [
       'android.permission.RECORD_AUDIO',
       'android.permission.SYSTEM_ALERT_WINDOW',

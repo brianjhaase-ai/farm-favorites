@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { isSafePhotoName } from '@/lib/backup';
 import { photoUri } from '@/lib/photos';
 import { Text } from '@/ui/Text';
 import { C } from '@/ui/theme';
@@ -14,7 +15,8 @@ export default function PhotoViewer() {
   const { width, height } = useWindowDimensions();
   const [aspect, setAspect] = useState(0.75); // height / width, until the real size is known
   const [zoom, setZoom] = useState(0);
-  const uri = photoUri(String(name));
+  const safe = isSafePhotoName(String(name));
+  const uri = photoUri(safe ? String(name) : 'missing.jpg'); // a name with a path in it is never opened
 
   useEffect(() => {
     Image.getSize(uri, (w, h) => { if (w > 0) setAspect(h / w); }, () => {});

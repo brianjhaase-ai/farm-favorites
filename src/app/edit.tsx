@@ -1,15 +1,20 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { takeDraftPhoto, takePendingDraft } from '@/lib/draftStore';
-import { keepPhoto } from '@/lib/photos';
-import { addUserWord, getRecipe, getUserWords, listRecipes, saveRecipe } from '@/lib/db';
+import { canEdit } from '@/lib/family';
+import { deletePhotos, keepPhoto } from '@/lib/photos';
+import { addUserWord, getMember, getRecipe, getUserWords, listRecipes, saveRecipe } from '@/lib/db';
 import { applyFix, check, getDict, type Issue } from '@/lib/spell';
 import { stripMarker, toLines } from '@/lib/format';
 import { CATEGORIES, emptyDraft, type Recipe, type RecipeDraft } from '@/lib/types';
 import { Button, Chip, Field } from '@/ui/components';
 import { Text } from '@/ui/Text';
 import { C, S, T } from '@/ui/theme';
+
+type Vars = { title: string; text: string }[];
+const snapshot = (d: RecipeDraft, ing: string, steps: string, vars: Recipe['variations'] | Vars, tags: string[], photo: string | null) =>
+  JSON.stringify([d, ing, steps, vars.map((v) => ('lines' in v ? { title: v.title, text: v.lines.join('\n') } : v)), tags, photo]);
 
 export default function EditScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -26,13 +31,25 @@ export default function EditScreen() {
   const [newPhoto, setNewPhoto] = useState<string | null>(null);
   const [tagText, setTagText] = useState('');
   const [knownTags, setKnownTags] = useState<string[]>([]);
+  const [start, setStart] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const savingRef = useRef(false);
 
   useEffect(() => {
     (async () => {
       const r = id ? await getRecipe(id) : null;
-      const draft = r ?? takePendingDraft() ?? emptyDraft();
-      if (!r) setNewPhoto(takeDraftPhoto());
+      if (r && !canEdit(r, await getMember())) {
+        Alert.alert('This is a family recipe', `${r.authorName || 'Someone'} posted this one, so only they can change it. Tap "Make my copy" on the recipe to get one you can edit.`);
+        router.back();
+        return;
+      }
+      const pending = r ? null : takePendingDraft();
+      const photo = r ? null : takeDraftPhoto();
+      const draft = r ?? pending ?? emptyDraft();
+      if (photo) setNewPhoto(photo);
       if (r) setBase(r);
+      // A scanned or pasted draft counts as unsaved from the start; a recipe you opened or a blank page does not.
+      setStart(pending || photo ? '' : snapshot(draft, draft.ingredients.join('\n'), draft.steps.join('\n'), draft.variations ?? [], draft.tags ?? [], null));
       setD(draft);
       setTagList(draft.tags ?? []);
       listRecipes().then((all) => setKnownTags([...new Set(all.flatMap((x) => x.tags))])).catch(() => {});
@@ -42,6 +59,14 @@ export default function EditScreen() {
       setReady(true);
     })();
   }, [id]);
+
+  const dirty = ready && !saving && !leaving && start !== null && start !== snapshot(d, ing, steps, vars, tagList, newPhoto);
+  usePreventRemove(dirty, ({ repeat }) => {
+    Alert.alert('Leave without saving?', 'Your changes to this recipe have not been saved.', [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Leave', style: 'destructive', onPress: () => { setLeaving(true); setTimeout(repeat, 0); } },
+    ]);
+  });
 
   if (!ready) return null;
   const set = <K extends keyof RecipeDraft>(k: K, v: RecipeDraft[K]) => setD((x) => ({ ...x, [k]: v }));
@@ -91,19 +116,25 @@ export default function EditScreen() {
   const toggleTag = (t: string) => setTagList((x) => (x.includes(t) ? x.filter((y) => y !== t) : [...x, t]));
   const addTag = () => {
     const t = tagText.trim().replace(/^#+\s*/, '').slice(0, 30);
-    if (t && !tagList.some((x) => x.toLowerCase() === t.toLowerCase())) setTagList((x) => [...x, t]);
+    if (t) setTagList((x) => (x.some((y) => y.toLowerCase() === t.toLowerCase()) ? x : [...x, t])); // checked inside, so submit + blur cannot add it twice
     setTagText('');
   };
   const suggestedTags = [...new Set([...knownTags, 'Holiday', 'Weeknight', 'Make-ahead', 'Kids', 'Company', 'Grandma'])].filter((t) => !tagList.includes(t));
 
   const save = async () => {
     if (!d.title.trim()) { Alert.alert('Add a title', 'Give the recipe a name first.'); return; }
+    if (savingRef.current) return; // a fast double tap must not make two recipes
+    savingRef.current = true;
     setSaving(true);
+    let copied: string | null = null;
     try {
-      const photos = newPhoto ? [...(d.photos ?? []), keepPhoto(newPhoto)] : d.photos;
+      copied = newPhoto ? keepPhoto(newPhoto) : null;
+      const photos = copied ? [...(d.photos ?? []), copied] : d.photos;
       const saved = await saveRecipe({ ...base, ...d, photos, tags: tagList, title: d.title.trim(), ingredients: toLines(ing), steps: toLines(steps), variations: vars.map((v) => ({ title: v.title.trim(), lines: toLines(v.text).map(stripMarker) })).filter((v) => v.title || v.lines.length) });
       router.replace({ pathname: '/recipe/[id]', params: { id: saved.id } });
     } catch (e) {
+      if (copied) deletePhotos([copied]); // the save failed, so do not leave the photo copy behind
+      savingRef.current = false;
       setSaving(false);
       Alert.alert('Could not save', (e as Error).message);
     }
@@ -132,6 +163,9 @@ export default function EditScreen() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
           {tagList.map((t) => <Chip key={t} label={`${t}  ✕`} active onPress={() => toggleTag(t)} />)}
           {suggestedTags.map((t) => <Chip key={t} label={t} onPress={() => toggleTag(t)} />)}
+        </View>
+        <View style={{ flexDirection: 'row', marginBottom: 12 }}>
+          <Chip label={d.private ? 'Private: not sent to family' : 'Shared with family'} active={!d.private} onPress={() => set('private', !d.private)} />
         </View>
         <Field label="Add your own tag" value={tagText} onChangeText={setTagText} onSubmitEditing={addTag} onBlur={addTag} returnKeyType="done" placeholder="Christmas cookies" />
         <Field label="Ingredients (one per line)" multiline value={ing} onChangeText={setIng} placeholder={'2 cups flour\n1 1/2 tsp salt\n# Filling (start a line with # for a section)'} autoCapitalize="none" />

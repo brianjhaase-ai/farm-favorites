@@ -89,3 +89,39 @@ describe('timer store', () => {
     expect(calls).toBe(before);
   });
 });
+
+describe('timer store under quick taps', () => {
+  const slow = () => {
+    const live = new Set<string>();
+    let n = 0;
+    const tick = () => new Promise((r) => setTimeout(r, 5));
+    const store = createTimerStore({
+      now: () => 1_000_000,
+      schedule: async () => { await tick(); const id = `n${++n}`; live.add(id); return id; },
+      cancel: async (id) => { await tick(); live.delete(id); },
+    });
+    return { store, live };
+  };
+  it('two quick "+1 min" taps leave exactly one alarm, set for the total', async () => {
+    const { store, live } = slow();
+    const t = await store.start('Bake', 600);
+    await Promise.all([store.adjust(t.id, 60), store.adjust(t.id, 60)]);
+    expect(live.size).toBe(1);
+    expect(store.get()[0].endsAt).toBe(1_000_000 + 720_000);
+  });
+  it('stopping while the alarm is still being set leaves no alarm behind', async () => {
+    const { store, live } = slow();
+    const started = store.start('Soup', 300);
+    await store.stop('t1');
+    await started;
+    expect(live.size).toBe(0);
+    expect(store.get()).toEqual([]);
+  });
+  it('stopping a running timer cancels its alarm', async () => {
+    const { store, live } = slow();
+    const t = await store.start('Rolls', 300);
+    expect(live.size).toBe(1);
+    await store.stop(t.id);
+    expect(live.size).toBe(0);
+  });
+});

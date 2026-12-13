@@ -31,7 +31,8 @@ export async function scheduleTimerNotification(label: string, seconds: number):
   if (!(await setup())) return null;
   return Notifications.scheduleNotificationAsync({
     content: { title: 'Timer done', body: label, sound: true },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: Math.max(1, Math.round(seconds)), channelId: CHANNEL },
+    // A fixed time on the clock, delivered as an alarm, so Android rings it on time even with the screen off.
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(Date.now() + Math.max(1, Math.round(seconds)) * 1000), channelId: CHANNEL, delivery: 'alarmClock' },
   });
 }
 

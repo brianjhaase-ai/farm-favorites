@@ -8,8 +8,9 @@ export const C = {
   bg: '#fbf4e6',
   white: '#fffdf8',
   ink: '#3b2a20',
-  muted: '#7a6a5d',
+  muted: '#6a5a4e',
   line: '#ead9c4',
+  edge: '#b89f86', // borders of inputs and chips: strong enough to see (3:1),
   accent: '#a63d2f',
   danger: '#a63d2f',
 };
@@ -20,7 +21,7 @@ export const T = {
   brand: { fontSize: 28, fontFamily: 'CormorantGaramond_700Bold', color: C.primary, letterSpacing: 0.4 },
   title: { fontSize: 34, fontFamily: 'CormorantGaramond_700Bold', color: C.primary, lineHeight: 36 },
   h2: { fontSize: 24, fontFamily: 'CormorantGaramond_700Bold', color: C.primary },
-  body: { fontSize: 16, color: C.ink, lineHeight: 24 },
-  small: { fontSize: 14, color: C.muted, lineHeight: 20 },
-  eyebrow: { fontSize: 12, fontWeight: '700' as const, color: C.sageInk, letterSpacing: 1.9, textTransform: 'uppercase' as const },
+  body: { fontSize: 18, color: C.ink, lineHeight: 27 },
+  small: { fontSize: 16, color: C.muted, lineHeight: 22 },
+  eyebrow: { fontSize: 14, fontWeight: '700' as const, color: C.sageInk, letterSpacing: 1.2, textTransform: 'uppercase' as const },
 };

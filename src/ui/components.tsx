@@ -21,7 +21,8 @@ export function Button({ label, onPress, icon, kind = 'primary', busy, disabled,
         kind === 'primary' && { backgroundColor: C.primary },
         kind === 'ghost' && { borderWidth: 1.5, borderColor: C.primary },
         kind === 'danger' && { borderWidth: 1.5, borderColor: C.danger },
-        (disabled || busy) && { opacity: 0.5 },
+        (disabled || busy) && { opacity: 0.6 },
+        disabled && kind === 'primary' && { backgroundColor: '#9a8878' },
         pressed && { opacity: 0.8 },
         style,
       ]}
@@ -40,7 +41,7 @@ export function Chip({ label, active, onPress }: { label: string; active?: boole
       onPress={onPress}
       style={[styles.chip, active && { backgroundColor: C.primary, borderColor: C.primary }]}
     >
-      <Text style={{ color: active ? '#fff' : C.primary, fontSize: 14, fontWeight: '600' }}>{label}</Text>
+      <Text style={{ color: active ? '#fff' : C.primary, fontSize: 16, fontWeight: '600' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -61,6 +62,6 @@ export function Field({ label, ...rest }: TextInputProps & { label: string }) {
 
 const styles = StyleSheet.create({
   btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, paddingHorizontal: 22, borderRadius: 999 },
-  chip: { paddingHorizontal: 16, minHeight: 40, justifyContent: 'center', borderRadius: 999, borderWidth: 1.5, borderColor: C.sage2, backgroundColor: C.white },
-  input: { backgroundColor: C.white, borderColor: C.line, borderWidth: 1, borderRadius: 12, color: C.ink, fontSize: 16, paddingHorizontal: 14, paddingVertical: 12, minHeight: 48 },
+  chip: { paddingHorizontal: 16, minHeight: 48, justifyContent: 'center', borderRadius: 999, borderWidth: 1.5, borderColor: C.edge, backgroundColor: C.white },
+  input: { backgroundColor: C.white, borderColor: C.edge, borderWidth: 1, borderRadius: 12, color: C.ink, fontSize: 18, paddingHorizontal: 14, paddingVertical: 12, minHeight: 52 },
 });

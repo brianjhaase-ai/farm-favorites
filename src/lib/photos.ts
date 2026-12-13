@@ -1,26 +1,35 @@
 import { Directory, File, Paths } from 'expo-file-system';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { resizePlan } from './imagePlan';
+import { ImageManipulator, SaveFormat, type ImageRef } from 'expo-image-manipulator';
 
 const dir = () => new Directory(Paths.document, 'photos');
 
-/** Shrink a photo (fixes rotation and HEIC too) so its longer side is at most maxSide. Never enlarges. */
-export async function prepareImage(uri: string, maxSide = 1568, withBase64 = true): Promise<{ uri: string; base64: string }> {
+/**
+ * Shrink a photo (fixes rotation and HEIC too) so its longer side is at most maxSide. Never enlarges.
+ * When the camera's size is known the photo is shrunk before it is decoded, so a 200 MP picture does not fill the phone's memory.
+ */
+export async function prepareImage(uri: string, maxSide = 1568, withBase64 = true, size?: { width: number; height: number }): Promise<{ uri: string; base64: string }> {
   const ctx = ImageManipulator.manipulate(uri);
-  const first = await ctx.renderAsync(); // applies EXIF rotation, gives true dimensions
-  let ref = first;
   let ctx2: ReturnType<typeof ImageManipulator.manipulate> | null = null;
+  let first: ImageRef | null = null;
+  let second: ImageRef | null = null;
   try {
-    const longSide = Math.max(first.width, first.height);
-    if (longSide > maxSide) {
+    const early = size ? resizePlan(size.width, size.height, maxSide) : null;
+    if (early) ctx.resize(early);
+    first = await ctx.renderAsync(); // applies EXIF rotation, gives true dimensions
+    let ref: ImageRef = first;
+    const late = early ? null : resizePlan(first.width, first.height, maxSide);
+    if (late) {
       ctx2 = ImageManipulator.manipulate(first);
-      ctx2.resize(first.width >= first.height ? { width: maxSide } : { height: maxSide });
-      ref = await ctx2.renderAsync();
+      ctx2.resize(late);
+      second = await ctx2.renderAsync();
+      ref = second;
     }
     const out = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: withBase64 });
     return { uri: out.uri, base64: out.base64 ?? '' };
   } finally {
-    if (ref !== first) ref.release();
-    first.release();
+    second?.release();
+    first?.release();
     ctx.release();
     ctx2?.release();
   }
