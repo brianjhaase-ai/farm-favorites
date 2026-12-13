@@ -1,0 +1,9 @@
+{
+  "_note": "Edit model ids and prices (USD per million tokens) to match each provider's pricing page today. Remove any line you do not want to test.",
+  "models": [
+    { "id": "claude-haiku-5-5",  "provider": "anthropic", "inPerM": 0.10, "outPerM": 0.50 },
+    { "id": "claude-sonnet-5-5", "provider": "anthropic", "inPerM": 2.00, "outPerM": 10.00 },
+    { "id": "gemini-2.5-flash",  "provider": "gemini",    "inPerM": 0.30, "outPerM": 2.50 },
+    { "id": "gpt-5-mini",        "provider": "openai",    "inPerM": 0.25, "outPerM": 2.00 }
+  ]
+}
