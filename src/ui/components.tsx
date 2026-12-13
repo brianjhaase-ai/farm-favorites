@@ -9,7 +9,7 @@ export function Button({ label, onPress, icon, kind = 'primary', busy, disabled,
   label: string; onPress: () => void; icon?: keyof typeof Ionicons.glyphMap; kind?: 'primary' | 'ghost' | 'danger';
   busy?: boolean; disabled?: boolean; style?: ViewStyle;
 }) {
-  const fg = kind === 'primary' ? '#fff' : kind === 'danger' ? C.danger : C.forest;
+  const fg = kind === 'primary' ? '#fff' : kind === 'danger' ? C.danger : C.primary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -18,8 +18,8 @@ export function Button({ label, onPress, icon, kind = 'primary', busy, disabled,
       onPress={onPress}
       style={({ pressed }) => [
         styles.btn,
-        kind === 'primary' && { backgroundColor: C.forest },
-        kind === 'ghost' && { borderWidth: 1.5, borderColor: C.forest },
+        kind === 'primary' && { backgroundColor: C.primary },
+        kind === 'ghost' && { borderWidth: 1.5, borderColor: C.primary },
         kind === 'danger' && { borderWidth: 1.5, borderColor: C.danger },
         (disabled || busy) && { opacity: 0.5 },
         pressed && { opacity: 0.8 },
@@ -38,9 +38,9 @@ export function Chip({ label, active, onPress }: { label: string; active?: boole
       accessibilityRole="button"
       accessibilityState={{ selected: !!active }}
       onPress={onPress}
-      style={[styles.chip, active && { backgroundColor: C.forest, borderColor: C.forest }]}
+      style={[styles.chip, active && { backgroundColor: C.primary, borderColor: C.primary }]}
     >
-      <Text style={{ color: active ? '#fff' : C.forest, fontSize: 14, fontWeight: '600' }}>{label}</Text>
+      <Text style={{ color: active ? '#fff' : C.primary, fontSize: 14, fontWeight: '600' }}>{label}</Text>
     </Pressable>
   );
 }

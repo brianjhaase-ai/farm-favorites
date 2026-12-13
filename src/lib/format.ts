@@ -75,20 +75,22 @@ export function recipeToHtml(r: Card): string {
 <style>
   @page { margin: 0.6in; }
   body { font-family: Georgia, 'Times New Roman', serif; color: #1a1a1a; margin: 0; padding: 0; font-size: 14pt; line-height: 1.45; }
-  .card { border: 3px solid #1f3a2e; border-radius: 10px; padding: 22px 26px; }
-  .brand { font: 700 9pt Helvetica, Arial, sans-serif; letter-spacing: 2px; color: #5d7360; text-transform: uppercase; }
-  h1 { font-size: 28pt; margin: 4px 0 6px; color: #1f3a2e; line-height: 1.1; }
+  .card { border: 3px solid #a63d2f; border-radius: 10px; padding: 0 0 22px; overflow: hidden; }
+  .check { height: 16px; background: repeating-linear-gradient(90deg, #a63d2f 0 12px, #e3b2a8 12px 24px); margin-bottom: 18px; }
+  .inner { padding: 0 26px; }
+  .brand { font: 700 9pt Helvetica, Arial, sans-serif; letter-spacing: 2px; color: #8a5a3c; text-transform: uppercase; }
+  h1 { font-size: 28pt; margin: 4px 0 6px; color: #a63d2f; line-height: 1.1; }
   .desc { font-style: italic; color: #444; margin: 0 0 10px; }
-  .meta { display: flex; flex-wrap: wrap; gap: 8px 22px; border-top: 2px solid #cdd8c6; border-bottom: 2px solid #cdd8c6; padding: 8px 0; margin: 10px 0 14px; font-family: Helvetica, Arial, sans-serif; font-size: 11pt; }
-  .meta b { color: #1f3a2e; }
-  h2 { font: 700 11pt Helvetica, Arial, sans-serif; letter-spacing: 2px; text-transform: uppercase; color: #1f3a2e; margin: 16px 0 6px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 22px; border-top: 2px solid #e6cfb6; border-bottom: 2px solid #e6cfb6; padding: 8px 0; margin: 10px 0 14px; font-family: Helvetica, Arial, sans-serif; font-size: 11pt; }
+  .meta b { color: #a63d2f; }
+  h2 { font: 700 11pt Helvetica, Arial, sans-serif; letter-spacing: 2px; text-transform: uppercase; color: #a63d2f; margin: 16px 0 6px; }
   h3 { font: 700 12pt Helvetica, Arial, sans-serif; margin: 10px 0 2px; }
   ul { margin: 0; padding-left: 22px; } ol { margin: 0; padding-left: 26px; }
   li { margin: 3px 0; } ol li { margin: 7px 0; }
-  .notes { background: #e4eadf; border-left: 4px solid #cdd8c6; padding: 8px 12px; white-space: pre-wrap; }
+  .notes { background: #f6e7d8; border-left: 4px solid #e6cfb6; padding: 8px 12px; white-space: pre-wrap; }
   .foot { margin-top: 16px; font: 9pt Helvetica, Arial, sans-serif; color: #777; }
-</style></head><body><div class="card">
-<div class="brand">Farm Favorites</div>
+</style></head><body><div class="card"><div class="check"></div><div class="inner">
+<div class="brand">&#9829; Family Favorite</div>
 <h1>${esc(r.title || 'Untitled recipe')}</h1>
 ${r.description ? `<p class="desc">${esc(r.description)}</p>` : ''}
 ${meta.length ? `<div class="meta">${meta.map(([k, v]) => `<span><b>${k}:</b> ${esc(v)}</span>`).join('')}</div>` : ''}
@@ -96,7 +98,7 @@ ${r.ingredients.length ? `<h2>Ingredients</h2><ul>${ingredients}</ul>` : ''}
 ${r.steps.length ? `<h2>Directions</h2><ol>${steps}</ol>` : ''}
 ${r.notes ? `<h2>Notes</h2><div class="notes">${esc(r.notes)}</div>` : ''}
 ${r.source ? `<div class="foot">From: ${esc(r.source)}</div>` : ''}
-</div></body></html>`.replace(/<ul><\/ul>|<ol[^>]*><\/ol>/g, '');
+</div></div></body></html>`.replace(/<ul><\/ul>|<ol[^>]*><\/ol>/g, '');
 }
 
 export function fileSafeName(title: string): string {

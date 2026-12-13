@@ -10,7 +10,7 @@ import { UpdatePrompt } from '@/ui/UpdatePrompt';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-const navTheme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg, card: C.bg, text: C.ink, border: C.line, primary: C.forest } };
+const navTheme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg, card: C.bg, text: C.ink, border: C.line, primary: C.primary } };
 
 export default function RootLayout() {
   const [loaded, error] = useFonts(FONT_FILES);
@@ -24,7 +24,7 @@ export default function RootLayout() {
       <ThemeProvider value={navTheme}>
         <StatusBar style="dark" />
         <UpdatePrompt />
-        <Stack screenOptions={{ headerStyle: { backgroundColor: C.bg }, headerTintColor: C.forest, headerShadowVisible: false, contentStyle: { backgroundColor: C.bg } }}>
+        <Stack screenOptions={{ headerStyle: { backgroundColor: C.bg }, headerTintColor: C.primary, headerShadowVisible: false, contentStyle: { backgroundColor: C.bg } }}>
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="recipe/[id]" options={{ title: '' }} />
           <Stack.Screen name="edit" options={{ title: 'Recipe' }} />

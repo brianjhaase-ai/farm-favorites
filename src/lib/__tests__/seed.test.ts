@@ -39,3 +39,11 @@ test('Busken recipe content', () => {
   expect(r.steps[4]).toContain('Roll 1/4" thick and cut 3" rounds');
   expect(r.notes).toContain('5 lb bag of flour');
 });
+
+test('seed text has real line breaks, not literal backslash-n', () => {
+  for (const s of SEED_RECIPES) {
+    const all = [s.recipe.title, s.recipe.description, s.recipe.notes, ...s.recipe.ingredients, ...s.recipe.steps].join('\n');
+    expect(all).not.toContain('\\n');
+  }
+  expect(SEED_RECIPES[0].recipe.notes.split('\n').length).toBeGreaterThan(5);
+});

@@ -71,7 +71,7 @@ export default function ScanScreen() {
         <Button label="Take photo" icon="camera-outline" style={{ flex: 1 }} onPress={camera} disabled={!!busy} />
         <Button label="Choose photo" icon="images-outline" kind="ghost" style={{ flex: 1 }} onPress={library} disabled={!!busy} />
       </View>
-      {busy ? <Text style={[T.body, { color: C.forest, fontWeight: '600' }]}>{busy}</Text> : null}
+      {busy ? <Text style={[T.body, { color: C.primary, fontWeight: '600' }]}>{busy}</Text> : null}
       <View style={{ height: 1, backgroundColor: C.line, marginVertical: 14 }} />
       <Text style={T.h2}>Paste recipe text</Text>
       <Text style={T.small}>Tip: tap the microphone on your keyboard to dictate, or copy text out of a photo with Google Lens, then paste here.</Text>

@@ -13,11 +13,11 @@ const config: ExpoConfig = {
   icon: './assets/images/icon.png',
   scheme: 'farmfavorites',
   userInterfaceStyle: 'light',
-  backgroundColor: '#f8f6f1',
+  backgroundColor: '#fbf4e6',
   android: {
     package: 'com.haasewald.farmfavorites',
     versionCode,
-    adaptiveIcon: { backgroundColor: '#f8f6f1', foregroundImage: './assets/images/android-icon-foreground.png' },
+    adaptiveIcon: { backgroundColor: '#fbf4e6', foregroundImage: './assets/images/android-icon-foreground.png' },
     predictiveBackGestureEnabled: false,
     // Lets the app hand a downloaded update to Android's installer (you still confirm it).
     permissions: ['android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.CAMERA'],
@@ -33,7 +33,7 @@ const config: ExpoConfig = {
     'expo-sqlite',
     'expo-secure-store',
     ['expo-image-picker', { cameraPermission: 'Farm Favorites uses the camera to photograph recipe cards.', photosPermission: false }],
-    ['expo-splash-screen', { backgroundColor: '#f8f6f1', image: './assets/images/splash-icon.png', imageWidth: 160 }],
+    ['expo-splash-screen', { backgroundColor: '#fbf4e6', image: './assets/images/splash-icon.png', imageWidth: 160 }],
   ],
   experiments: { typedRoutes: false },
 };

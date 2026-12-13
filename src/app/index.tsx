@@ -2,16 +2,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setPendingPhoto } from '@/lib/draftStore';
 import { listRecipes } from '@/lib/db';
 import { CATEGORIES, type Recipe } from '@/lib/types';
 import { Button, Chip } from '@/ui/components';
+import { Gingham } from '@/ui/Gingham';
 import { Text } from '@/ui/Text';
 import { C, S, T } from '@/ui/theme';
-
-const logo = require('../../assets/brand/logo-b-green.png');
 
 export default function Home() {
   const insets = useSafeAreaInsets();
@@ -45,12 +44,17 @@ export default function Home() {
   const used = useMemo(() => CATEGORIES.filter((c) => (recipes ?? []).some((r) => r.category === c)), [recipes]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top + 8 }}>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <Gingham height={Math.ceil((insets.top + 8) / 8) + 1} />
+      <View style={{ height: 8 }} />
       <View style={{ paddingHorizontal: S.pad, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Image source={logo} style={{ width: 40, height: 40 }} resizeMode="contain" accessibilityLabel="Haasewald" />
-        <Text style={[T.brand, { flex: 1 }]}>Farm Favorites</Text>
+        <Ionicons name="heart" size={30} color={C.primary} />
+        <View style={{ flex: 1 }}>
+          <Text style={T.brand}>Farm Favorites</Text>
+          <Text style={[T.small, { marginTop: -2 }]}>Our family&apos;s recipe box</Text>
+        </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => router.push('/settings')} hitSlop={12} style={{ padding: 6 }}>
-          <Ionicons name="settings-outline" size={26} color={C.forest} />
+          <Ionicons name="settings-outline" size={26} color={C.primary} />
         </Pressable>
       </View>
       <View style={{ paddingHorizontal: S.pad, paddingTop: 14 }}>
@@ -75,7 +79,7 @@ export default function Home() {
       {recipes === null ? null : recipes.length === 0 ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 }}>
           <View style={{ width: 150, height: 150, borderRadius: 75, backgroundColor: C.sage, alignItems: 'center', justifyContent: 'center' }}>
-            <Image source={logo} style={{ width: 110, height: 110 }} resizeMode="contain" />
+            <Ionicons name="heart" size={86} color={C.primary} />
           </View>
           <Text style={T.h2}>{loadError ? 'Could not open your recipes' : 'Your recipe box is empty'}</Text>
           <Text style={[T.body, { textAlign: 'center', color: C.muted }]}>{loadError ? 'Your recipes are safe. Close and reopen the app to try again.' : 'Snap a photo of a handwritten card, paste a recipe, or type one in.'}</Text>

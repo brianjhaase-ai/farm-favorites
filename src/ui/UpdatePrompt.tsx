@@ -68,7 +68,7 @@ export function UpdatePrompt() {
       <View style={{ flex: 1, backgroundColor: '#00000088', justifyContent: 'center', padding: 24 }}>
         <View style={{ backgroundColor: C.bg, borderRadius: 20, padding: 22, borderWidth: 1, borderColor: C.line, maxHeight: '80%' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Ionicons name="arrow-up-circle" size={30} color={C.forest} />
+            <Ionicons name="arrow-up-circle" size={30} color={C.primary} />
             <Text style={[T.h2, { marginLeft: 8, flex: 1 }]}>New version ready</Text>
           </View>
           <Text style={[T.body, { marginTop: 8 }]}>
@@ -83,7 +83,7 @@ export function UpdatePrompt() {
           <Text style={[T.small, { marginTop: 10 }]}>Your recipes are kept. Android will ask you to tap Install.</Text>
           {state === 'downloading' && (
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
-              <ActivityIndicator color={C.forest} />
+              <ActivityIndicator color={C.primary} />
               <Text style={[T.body, { marginLeft: 10 }]}>Downloading…</Text>
             </View>
           )}

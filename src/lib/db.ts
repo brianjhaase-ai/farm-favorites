@@ -23,6 +23,14 @@ async function loadSeeds(db: SQLite.SQLiteDatabase) {
   await db.execAsync('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)');
   const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key = 'seeded_ids'");
   const loaded: string[] = row ? JSON.parse(row.value) : [];
+  // Version 0.1.0 shipped a starter recipe with literal "\n" in its notes. Repair it in place.
+  for (const seed of SEED_RECIPES) {
+    const existing = await db.getFirstAsync<{ json: string }>('SELECT json FROM recipes WHERE id = ?', seed.id);
+    const cur = existing ? parseRow(existing.json) : null;
+    if (cur && cur.notes.includes('\\n')) {
+      await db.runAsync('UPDATE recipes SET json = ? WHERE id = ?', JSON.stringify({ ...cur, notes: seed.recipe.notes }), seed.id);
+    }
+  }
   const todo = pendingSeeds(SEED_RECIPES, loaded);
   if (!todo.length) return;
   const now = Date.now();

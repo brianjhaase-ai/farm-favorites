@@ -9,6 +9,8 @@ import { deletePhotos, keepPhoto, photoUri, prepareImage } from '@/lib/photos';
 import { printCard, sharePdf, shareImage, shareText } from '@/lib/shareIo';
 import type { Recipe } from '@/lib/types';
 import { Button } from '@/ui/components';
+import { ShareSheet, type ShareKind } from '@/ui/ShareSheet';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RecipeCard, type CardHandle } from '@/ui/RecipeCard';
 import { Text } from '@/ui/Text';
 import { C, S, T } from '@/ui/theme';
@@ -19,6 +21,8 @@ export default function RecipeScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const cardRef = useRef<CardHandle>(null);
   const [cooking, setCooking] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const insets = useSafeAreaInsets();
 
   useFocusEffect(useCallback(() => { getRecipe(id).then(setR).catch(() => setR(null)); }, [id]));
 
@@ -45,6 +49,11 @@ export default function RecipeScreen() {
   const sendImage = async () => {
     if (cardRef.current) await shareImage(cardRef.current, r.title);
   };
+  const share = (k: ShareKind) => {
+    if (k === 'image') void exec('img', sendImage);
+    else if (k === 'pdf') void exec('pdf', () => sharePdf(r));
+    else void exec('txt', () => shareText(r));
+  };
   const remove = () =>
     Alert.alert('Delete this recipe?', `"${r.title}" and its photos will be removed from this phone.`, [
       { text: 'Cancel', style: 'cancel' },
@@ -55,13 +64,19 @@ export default function RecipeScreen() {
     <>
       <Stack.Screen options={{
         headerRight: () => (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Share this recipe" hitSlop={12} onPress={() => setSharing(true)}>
+            <Ionicons name="share-social" size={26} color={C.primary} />
+          </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={r.favorite ? 'Remove favorite' : 'Mark favorite'} hitSlop={12}
             onPress={safe(async () => { await setFavorite(r.id, !r.favorite); setR({ ...r, favorite: !r.favorite }); })}>
             <Ionicons name={r.favorite ? 'heart' : 'heart-outline'} size={26} color={C.accent} />
           </Pressable>
+          </View>
         ),
       }} />
-      <ScrollView contentContainerStyle={{ padding: S.pad, paddingBottom: 40, gap: 14 }}>
+      <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ padding: S.pad, paddingBottom: 24, gap: 14 }}>
         {cooking ? <KeepAwake /> : null}
         <RecipeCard ref={cardRef} recipe={r} />
         <View style={{ gap: 8 }}>
@@ -76,22 +91,20 @@ export default function RecipeScreen() {
           </ScrollView>
           {r.photos.length ? <Text style={T.small}>Press and hold a photo to remove it.</Text> : null}
         </View>
-        <Text style={[T.eyebrow, { marginTop: 6 }]}>Share</Text>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button label="Picture" icon="image-outline" busy={busy === 'img'} style={{ flex: 1 }} onPress={() => void exec('img', sendImage)} />
-          <Button label="PDF" icon="document-outline" busy={busy === 'pdf'} style={{ flex: 1 }} onPress={() => void exec('pdf', () => sharePdf(r))} />
-          <Button label="Text" icon="chatbubble-outline" kind="ghost" style={{ flex: 1 }} onPress={() => void exec('txt', () => shareText(r))} />
-        </View>
-        <Text style={T.small}>Picture works best in a text message. PDF is good for email and printing.</Text>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
           <Button label={cooking ? 'Screen on' : 'Keep screen on'} icon="sunny-outline" kind="ghost" style={{ flex: 1 }} onPress={() => setCooking(!cooking)} />
           <Button label="Print" icon="print-outline" kind="ghost" onPress={() => void exec('print', () => printCard(r))} />
         </View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button label="Edit" icon="create-outline" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/edit', params: { id: r.id } })} />
-          <Button label="Delete" icon="trash-outline" kind="danger" onPress={remove} />
+          <Button label="Delete" icon="trash-outline" kind="danger" style={{ flex: 1 }} onPress={remove} />
         </View>
       </ScrollView>
+      <View style={{ flexDirection: 'row', gap: 10, padding: S.pad, paddingBottom: insets.bottom + S.pad, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line }}>
+        <Button label="Share" icon="share-social" busy={busy === 'img' || busy === 'pdf' || busy === 'txt'} style={{ flex: 2 }} onPress={() => setSharing(true)} />
+        <Button label="Edit" icon="create-outline" kind="ghost" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/edit', params: { id: r.id } })} />
+      </View>
+      </View>
+      <ShareSheet visible={sharing} onClose={() => setSharing(false)} onPick={share} />
     </>
   );
 }

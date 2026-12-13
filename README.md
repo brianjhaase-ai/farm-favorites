@@ -2,10 +2,10 @@
 
 A recipe box for the Haasewald family (name is a placeholder). Android app built with Expo / React Native.
 
-- **Recipe cards**: cream and forest-green cards in the Haasewald brand, large readable type, fractions shown as ½ ¼.
+- **Recipe cards**: warm family-kitchen look (heart, barn red, cream, gingham trim), large readable type, fractions shown as ½ ¼.
 - **Scan a handwritten recipe**: take or choose a photo; Claude reads it into a card you review and fix before saving. The original photo is kept with the recipe. Unclear words are marked `[unclear]`.
 - **Paste or dictate**: paste text (or dictate with the keyboard mic) and it is split into ingredients and directions.
-- **Share**: as a **picture** (best in text messages), a **PDF** (email, print) or **plain text** pasted into a message.
+- **Share** with one tap (Share button, or the share icon at the top) as a **picture** (best in text messages), a **PDF** (email, print) or **plain text** pasted into a message.
 - **Keep screen on** while cooking, **print**, **favorites**, search by name or ingredient.
 - **Back up and restore** recipes as a file.
 - **In-app update**: when a new version is released, the app shows "New version ready" with an **Update now** button.
