@@ -1,4 +1,4 @@
-/** Farm Favorites: a warm family-kitchen look. Barn red, cream paper, gingham trim. */
+/** Family Favorites: a warm family-kitchen look. Barn red, cream paper, gingham trim. */
 export const C = {
   primary: '#a63d2f',
   primary2: '#8a3125',
@@ -10,7 +10,7 @@ export const C = {
   ink: '#3b2a20',
   muted: '#6a5a4e',
   line: '#ead9c4',
-  edge: '#b89f86', // borders of inputs and chips: strong enough to see (3:1),
+  edge: '#9c8671', // borders of inputs and chips: 3.2:1 against the page, enough to see,
   accent: '#a63d2f',
   danger: '#a63d2f',
 };

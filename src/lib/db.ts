@@ -1,56 +1,55 @@
-import * as SQLite from 'expo-sqlite';
 import { SEED_RECIPES } from '../data/seedRecipes';
 import { cleanName, copyOf, isSeedId, stampMine, type MergePlan, type Member } from './family';
 import { pendingSeeds, repairSeed } from './seed';
 import { keepPhoto, photoUri } from './photos';
+import { getStore } from './store';
+import type { Store } from './storeTypes';
 import { RecipeSchema, type Recipe, type RecipeDraft } from './types';
 
-let dbp: Promise<SQLite.SQLiteDatabase> | null = null;
+let ready: Promise<Store> | null = null;
 
-function getDb() {
-  dbp ??= (async () => {
-    const db = await SQLite.openDatabaseAsync('farm-favorites.db');
-    await db.execAsync('CREATE TABLE IF NOT EXISTS recipes (id TEXT PRIMARY KEY NOT NULL, json TEXT NOT NULL, updated_at INTEGER NOT NULL)');
-    await loadSeeds(db);
-    return db;
+/** The store, with the starter recipes loaded the first time. */
+function getDb(): Promise<Store> {
+  ready ??= (async () => {
+    const st = await getStore();
+    await loadSeeds(st);
+    return st;
   })().catch((e) => {
-    dbp = null; // let the next call try again instead of failing until the app restarts
+    ready = null; // let the next call try again instead of failing until the app restarts
     throw e;
   });
-  return dbp;
+  return ready;
 }
 
 /** Load starter recipes once per phone; remember which so deleted ones stay deleted. */
-async function loadSeeds(db: SQLite.SQLiteDatabase) {
-  await db.execAsync('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)');
-  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key = 'seeded_ids'");
+async function loadSeeds(db: Store) {
+  const row = await db.getMeta('seeded_ids');
   let loaded: string[] = [];
   try {
-    const v = row ? (JSON.parse(row.value) as unknown) : [];
+    const v = row ? (JSON.parse(row) as unknown) : [];
     loaded = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
   } catch {
     loaded = []; // a damaged note must not lock the whole app
   }
   // Bring starter recipes shipped with older text up to date (see repairSeed). Once only, so it never overwrites later edits.
-  const repaired = await db.getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key = 'seed_repair_v1'");
-  if (!repaired) {
+  if (!(await db.getMeta('seed_repair_v1'))) {
     for (const seed of SEED_RECIPES) {
-      const existing = await db.getFirstAsync<{ json: string }>('SELECT json FROM recipes WHERE id = ?', seed.id);
-      const cur = existing ? parseRow(existing.json) : null;
+      const existing = await db.getRecipe(seed.id);
+      const cur = existing ? parseRow(existing) : null;
       const fix = cur ? repairSeed(cur, seed.recipe) : null;
-      if (cur && fix) await db.runAsync('UPDATE recipes SET json = ? WHERE id = ?', JSON.stringify({ ...cur, ...fix }), seed.id);
+      if (cur && fix) await db.rewriteJson(seed.id, JSON.stringify({ ...cur, ...fix }));
     }
-    await db.runAsync("INSERT OR REPLACE INTO meta (key, value) VALUES ('seed_repair_v1', '1')");
+    await db.setMeta('seed_repair_v1', '1');
   }
   const todo = pendingSeeds(SEED_RECIPES, loaded);
   if (!todo.length) return;
   const now = Date.now();
   for (const s of todo) {
     const recipe: Recipe = { favorite: false, photos: [], variations: [], tags: [], authorId: '', authorName: '', private: false, copiedFrom: '', ...s.recipe, id: s.id, createdAt: now, updatedAt: now };
-    await db.runAsync('INSERT OR IGNORE INTO recipes (id, json, updated_at) VALUES (?, ?, ?)', recipe.id, JSON.stringify(recipe), now);
+    await db.addIfMissing({ id: recipe.id, json: JSON.stringify(recipe), updatedAt: now });
     loaded.push(s.id);
   }
-  await db.runAsync("INSERT OR REPLACE INTO meta (key, value) VALUES ('seeded_ids', ?)", JSON.stringify(loaded));
+  await db.setMeta('seeded_ids', JSON.stringify(loaded));
 }
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -66,10 +65,10 @@ function parseRow(json: string): Recipe | null {
 
 export async function listRecipes(): Promise<Recipe[]> {
   const db = await getDb();
-  const rows = await db.getAllAsync<{ json: string }>('SELECT json FROM recipes ORDER BY updated_at DESC');
+  const rows = await db.allRecipes();
   const out: Recipe[] = [];
   for (const r of rows) {
-    const p = parseRow(r.json);
+    const p = parseRow(r);
     if (p) out.push(p);
   }
   return out;
@@ -77,9 +76,8 @@ export async function listRecipes(): Promise<Recipe[]> {
 
 export async function getRecipe(id: string): Promise<Recipe | null> {
   const db = await getDb();
-  const row = await db.getFirstAsync<{ json: string }>('SELECT json FROM recipes WHERE id = ?', id);
-  if (!row) return null;
-  return parseRow(row.json);
+  const row = await db.getRecipe(id);
+  return row ? parseRow(row) : null;
 }
 
 /** Create (no id) or update a recipe. Returns the saved card. New and edited recipes get the family name stamped on them. */
@@ -93,14 +91,14 @@ export async function saveRecipe(draft: RecipeDraft & { id?: string; favorite?: 
     if (me) recipe = { ...recipe, authorId: me.id, authorName: me.name };
   }
   const db = await getDb();
-  await db.runAsync('INSERT OR REPLACE INTO recipes (id, json, updated_at) VALUES (?, ?, ?)', recipe.id, JSON.stringify(recipe), updatedAt);
+  await db.putRecipe({ id: recipe.id, json: JSON.stringify(recipe), updatedAt });
   return recipe;
 }
 
 /** Forget a recipe. Its id is remembered so a family pack does not bring it back. */
 export async function deleteRecipe(id: string): Promise<void> {
   const db = await getDb();
-  await db.runAsync('DELETE FROM recipes WHERE id = ?', id);
+  await db.deleteRecipe(id);
   const ids = await getDeletedIds();
   if (!ids.includes(id)) await setMeta('deleted_ids', JSON.stringify([...ids, id].slice(-500)));
 }
@@ -123,11 +121,7 @@ export async function setFavorite(id: string, favorite: boolean): Promise<void> 
 /** Apply a merge plan in one go: either everything lands or nothing does. Keeps each recipe's own edit time. */
 export async function applyPlan(plan: MergePlan): Promise<void> {
   const db = await getDb();
-  await db.withTransactionAsync(async () => {
-    for (const r of [...plan.add, ...plan.update]) {
-      await db.runAsync('INSERT OR REPLACE INTO recipes (id, json, updated_at) VALUES (?, ?, ?)', r.id, JSON.stringify(r), r.updatedAt);
-    }
-  });
+  await db.putMany([...plan.add, ...plan.update].map((r) => ({ id: r.id, json: JSON.stringify(r), updatedAt: r.updatedAt })));
 }
 
 /** Make my own editable copy of a family recipe, with its own copies of the photos. */
@@ -160,10 +154,9 @@ export async function setMemberName(raw: string): Promise<Member> {
 
 /** Words the owner told the spell checker are fine (names, family spellings). */
 export async function getUserWords(): Promise<string[]> {
-  const db = await getDb();
-  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key = 'user_words'");
+  const row = await (await getDb()).getMeta('user_words');
   try {
-    const v = row ? (JSON.parse(row.value) as unknown) : [];
+    const v = row ? (JSON.parse(row) as unknown) : [];
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
   } catch {
     return [];
@@ -171,21 +164,17 @@ export async function getUserWords(): Promise<string[]> {
 }
 
 export async function addUserWord(word: string): Promise<void> {
-  const db = await getDb();
   const words = new Set(await getUserWords());
   words.add(word.toLowerCase());
-  await db.runAsync("INSERT OR REPLACE INTO meta (key, value) VALUES ('user_words', ?)", JSON.stringify([...words]));
+  await (await getDb()).setMeta('user_words', JSON.stringify([...words]));
 }
 
 export async function getMeta(key: string): Promise<string | null> {
-  const db = await getDb();
-  const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM meta WHERE key = ?', key);
-  return row?.value ?? null;
+  return (await getDb()).getMeta(key);
 }
 
 export async function setMeta(key: string, value: string): Promise<void> {
-  const db = await getDb();
-  await db.runAsync('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', key, value);
+  await (await getDb()).setMeta(key, value);
 }
 
 /** Backup bookkeeping for the "it has been a while" reminder. Times are milliseconds. */

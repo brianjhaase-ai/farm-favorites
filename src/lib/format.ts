@@ -65,7 +65,7 @@ export function recipeToText(r: Card): string {
   }
   if (r.notes) out.push('', 'NOTES', r.notes);
   if (r.source) out.push('', `From: ${r.source}`);
-  out.push('', 'Shared from Farm Favorites');
+  out.push('', 'Shared from Family Favorites');
   return out.join('\n');
 }
 

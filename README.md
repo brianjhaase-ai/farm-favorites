@@ -1,4 +1,4 @@
-# Farm Favorites
+# Family Favorites
 
 A recipe box for the Haasewald family (name is a placeholder). Android app built with Expo / React Native.
 

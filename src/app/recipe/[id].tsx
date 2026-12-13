@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Image, Platform, Pressable, ScrollView, View } from 'react-native';
 import { copyToMine, deleteRecipe, getMember, getRecipe, saveRecipe, setFavorite } from '@/lib/db';
 import { canEdit, type Member } from '@/lib/family';
 import { deletePhotos, keepPhoto, photoUri, prepareImage } from '@/lib/photos';
@@ -86,7 +86,7 @@ export default function RecipeScreen() {
     <>
       <Stack.Screen options={{
         headerRight: () => (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18, marginRight: Platform.OS === 'web' ? 14 : 0 }}>
           <Pressable accessibilityRole="button" accessibilityLabel="Share this recipe" hitSlop={12} onPress={() => setSharing(true)}>
             <Ionicons name="share-social" size={26} color={C.primary} />
           </Pressable>

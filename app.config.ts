@@ -6,7 +6,7 @@ const [maj, min, pat] = version.split('.').map((n: string) => parseInt(n, 10) ||
 const versionCode = parseInt(process.env.VERSION_CODE ?? '', 10) || maj * 1000000 + min * 1000 + pat;
 
 const config: ExpoConfig = {
-  name: 'Farm Favorites', // placeholder name
+  name: 'Family Favorites',
   slug: 'farm-favorites',
   version,
   orientation: 'portrait',
@@ -33,10 +33,12 @@ const config: ExpoConfig = {
     'expo-sqlite',
     'expo-secure-store',
     ['expo-notifications', { defaultChannel: 'timers' }],
-    ['expo-image-picker', { cameraPermission: 'Farm Favorites uses the camera to photograph recipe cards.', photosPermission: false }],
+    ['expo-image-picker', { cameraPermission: 'Family Favorites uses the camera to photograph recipe cards.', photosPermission: false }],
     ['expo-splash-screen', { backgroundColor: '#fbf4e6', image: './assets/images/splash-icon.png', imageWidth: 160 }],
   ],
-  experiments: { typedRoutes: false },
+  web: { bundler: 'metro', output: 'single', favicon: './assets/images/favicon.png', name: 'Family Favorites', shortName: 'Family Favorites', backgroundColor: '#fbf4e6', themeColor: '#a63d2f' },
+  // The web app lives under /farm-favorites on GitHub Pages; the build sets EXPO_BASE_URL.
+  experiments: { typedRoutes: false, baseUrl: process.env.EXPO_BASE_URL || undefined },
 };
 
 export default config;

@@ -1,8 +1,7 @@
 /** The phone side of family sharing: build a pack to send, and add a pack you were sent. */
 import * as DocumentPicker from 'expo-document-picker';
-import { File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
 import { makeBackupZip, readBackup } from './backup';
+import { pickedBytes, saveAndShareFile } from './fileIo';
 import { applyPlan, getDeletedIds, getMember, listRecipes } from './db';
 import { packFileName, packRecipes, planMerge } from './family';
 import { photoExists, readPhotos, restorePhoto } from './photos';
@@ -18,11 +17,7 @@ export async function sendPack(withPhotos: boolean): Promise<number> {
   const photos = withPhotos ? await readPhotos(mine.flatMap((r) => r.photos)) : new Map<string, Uint8Array>();
   const sendable = withPhotos ? mine : mine.map((r) => ({ ...r, photos: [] }));
   const zip = makeBackupZip(sendable, photos);
-  const f = new File(Paths.cache, packFileName(me.name, new Date().toISOString().slice(0, 10)));
-  if (f.exists) f.delete();
-  f.create();
-  f.write(zip);
-  await Sharing.shareAsync(f.uri, { mimeType: 'application/zip', dialogTitle: 'Send my recipes to the family' });
+  await saveAndShareFile(packFileName(me.name, new Date().toISOString().slice(0, 10)), zip, 'application/zip', 'Send my recipes to the family');
   return mine.length;
 }
 
@@ -30,7 +25,7 @@ export async function sendPack(withPhotos: boolean): Promise<number> {
 export async function importPack(): Promise<ImportResult | null> {
   const res = await DocumentPicker.getDocumentAsync({ type: ['application/zip', 'application/x-zip-compressed', 'application/json', '*/*'], copyToCacheDirectory: true });
   if (res.canceled) return null;
-  const { recipes, skipped, photos } = readBackup(await new File(res.assets[0].uri).bytes());
+  const { recipes, skipped, photos } = readBackup(await pickedBytes(res.assets[0]));
   const me = await getMember();
   const plan = planMerge(await listRecipes(), recipes, 'pack', { me, deleted: await getDeletedIds() });
   let photoCount = 0;

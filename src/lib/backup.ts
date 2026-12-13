@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { RecipeSchema, type Recipe } from './types';
 
 const BackupSchema = z.object({ app: z.literal('farm-favorites'), version: z.number(), exportedAt: z.number(), recipes: z.array(z.unknown()) });
-const NOT_A_BACKUP = 'That file is not a Farm Favorites backup.';
+const NOT_A_BACKUP = 'That file is not a Family Favorites backup.';
 
 export function makeBackup(recipes: Recipe[], now = Date.now()): string {
   return JSON.stringify({ app: 'farm-favorites', version: 1, exportedAt: now, recipes }, null, 2);

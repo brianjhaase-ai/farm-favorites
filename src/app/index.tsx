@@ -62,7 +62,7 @@ export default function Home() {
       <View style={{ paddingHorizontal: S.pad, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Ionicons name="heart" size={30} color={C.primary} />
         <View style={{ flex: 1 }}>
-          <Text style={T.brand}>Farm Favorites</Text>
+          <Text style={T.brand}>Family Favorites</Text>
           <Text style={[T.small, { marginTop: -2 }]}>Our family&apos;s recipe box</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => router.push('/settings')} hitSlop={12} style={{ padding: 6 }}>

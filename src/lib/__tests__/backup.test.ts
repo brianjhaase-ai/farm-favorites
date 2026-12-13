@@ -30,8 +30,8 @@ describe('backup', () => {
     expect(parseBackup(JSON.stringify(old)).recipes[0].tags).toEqual([]);
   });
   it('rejects things that are not backups', () => {
-    expect(() => readBackup(strToU8('hello'))).toThrow(/not a Farm Favorites backup/);
-    expect(() => readBackup(new Uint8Array([0x50, 0x4b, 1, 2, 3, 4, 5]))).toThrow(/not a Farm Favorites backup/);
+    expect(() => readBackup(strToU8('hello'))).toThrow(/not a Family Favorites backup/);
+    expect(() => readBackup(new Uint8Array([0x50, 0x4b, 1, 2, 3, 4, 5]))).toThrow(/not a Family Favorites backup/);
   });
   it('only accepts plain photo file names', () => {
     expect(isSafePhotoName('abc123.jpg')).toBe(true);

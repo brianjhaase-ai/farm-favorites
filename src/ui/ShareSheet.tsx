@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { Modal, Pressable, Switch, View } from 'react-native';
+import { Modal, Platform, Pressable, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Text';
 import { C, T } from './theme';
@@ -33,12 +33,12 @@ export function ShareSheet({ visible, onClose, onPick, hasHandwriting, withHandw
             <Switch accessibilityLabel="Include the handwriting" value={!!withHandwriting} onValueChange={(v) => onToggleHandwriting?.(v)} trackColor={{ true: C.primary, false: C.line }} />
           </View>
         ) : null}
-        {OPTIONS.map((o) => (
+        {OPTIONS.filter((o) => !(Platform.OS === 'web' && o.kind === 'image')).map((o) => (
           <Pressable
             key={o.kind}
             accessibilityRole="button"
             accessibilityLabel={`${o.title}. ${o.sub}`}
-            onPress={() => { onClose(); onPick(o.kind); }}
+            onPress={() => { onClose(); setTimeout(() => onPick(o.kind), Platform.OS === 'ios' ? 400 : 0); }} // iPhone needs the sheet gone before another opens
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.white, borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 10, opacity: pressed ? 0.8 : 1 })}
           >
             <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.sage, alignItems: 'center', justifyContent: 'center' }}>

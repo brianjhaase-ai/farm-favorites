@@ -102,3 +102,6 @@ export const photoExists = (name: string) => new File(dir(), name).exists;
 export async function photoDataUri(name: string): Promise<string> {
   return `data:image/jpeg;base64,${await new File(dir(), name).base64()}`;
 }
+
+/** Nothing to load on the phone; the web app loads its saved photos here. */
+export const initPhotos = async (): Promise<void> => {};

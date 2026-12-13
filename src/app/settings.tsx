@@ -1,9 +1,8 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
 import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 import { makeBackup, makeBackupZip, readBackup } from '@/lib/backup';
+import { pickedBytes, saveAndShareFile } from '@/lib/fileIo';
 import { applyPlan, getMember, listRecipes, markBackedUp, setMemberName } from '@/lib/db';
 import { describeImport, importPack, sendPack } from '@/lib/familyIo';
 import { planMerge } from '@/lib/family';
@@ -33,11 +32,7 @@ export default function Settings() {
 
   const stamp = () => new Date().toISOString().slice(0, 10);
   const writeAndShare = async (name: string, data: string | Uint8Array, mimeType: string) => {
-    const f = new File(Paths.cache, name);
-    if (f.exists) f.delete();
-    f.create();
-    f.write(data);
-    await Sharing.shareAsync(f.uri, { mimeType, dialogTitle: 'Save your recipe backup' });
+    await saveAndShareFile(name, data, mimeType, 'Save your recipe backup');
     // The share sheet gives no sign of whether you saved or cancelled, so ask before resetting the reminder.
     Alert.alert('Did the backup save?', 'Only tap Yes if you saved it to Drive, Files, email or somewhere safe.', [
       { text: 'No, not yet', style: 'cancel' },
@@ -69,7 +64,7 @@ export default function Settings() {
   const restore = guard('restore', async () => {
     const res = await DocumentPicker.getDocumentAsync({ type: ['application/zip', 'application/x-zip-compressed', 'application/json', 'text/plain', '*/*'], copyToCacheDirectory: true });
     if (res.canceled) return;
-    const { recipes, skipped, photos } = readBackup(await new File(res.assets[0].uri).bytes());
+    const { recipes, skipped, photos } = readBackup(await pickedBytes(res.assets[0]));
     const plan = planMerge(await listRecipes(), recipes, 'restore');
     let photosBack = 0;
     for (const [name, bytes] of photos) if (restorePhoto(name, bytes)) photosBack++;
@@ -148,7 +143,7 @@ export default function Settings() {
       </View>
       <View style={{ height: 28 }} />
       <Text style={[T.h2, { marginBottom: 6 }]}>About</Text>
-      <Text style={[T.small, { marginBottom: 12 }]}>Farm Favorites {currentVersion()}. Made at Haasewald.</Text>
+      <Text style={[T.small, { marginBottom: 12 }]}>Family Favorites {currentVersion()}. Made at Haasewald.</Text>
       <Button label="Check for updates" icon="refresh-outline" kind="ghost" onPress={update} busy={busy === 'update'} />
     </ScrollView>
   );
