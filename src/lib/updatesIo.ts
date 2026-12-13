@@ -8,6 +8,8 @@ export function currentVersion(): string {
 }
 
 export function checkNow(): Promise<UpdateInfo | null> {
+  // Test builds (0.0.N) are signed with a throwaway key; a real release could not install over them.
+  if (currentVersion().startsWith('0.0.')) return Promise.resolve(null);
   return checkForUpdate(currentVersion());
 }
 

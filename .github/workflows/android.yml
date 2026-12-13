@@ -63,7 +63,7 @@ jobs:
             V="0.0.${GITHUB_RUN_NUMBER}"
           fi
           IFS='.' read -r MA MI PA <<< "$V"
-          CODE=$(( ${MA:-0} * 10000 + ${MI:-0} * 100 + ${PA:-0} ))
+          CODE=$(( ${MA:-0} * 1000000 + ${MI:-0} * 1000 + ${PA:-0} ))
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
@@ -89,11 +89,12 @@ jobs:
         # arm64-v8a covers every Android phone sold in the last several years and keeps the APK small.
         # Retry once: dependency downloads from public repositories occasionally fail briefly.
         run: |
-          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon || {
-            echo "::warning::Build failed, retrying once in 60s (often a temporary download problem)"
-            sleep 60
-            ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --refresh-dependencies
-          }
+          for attempt in 1 2 3; do
+            ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon && exit 0
+            echo "::warning::Build attempt $attempt failed (often a temporary download problem)"
+            [ "$attempt" -lt 3 ] && sleep 120
+          done
+          exit 1
 
       - name: Sign APK
         env:

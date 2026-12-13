@@ -2,7 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
-import { setPendingDraft } from '@/lib/draftStore';
+import { setPendingDraft, takePendingPhoto } from '@/lib/draftStore';
 import { parseRecipeText } from '@/lib/format';
 import { keepPhoto, prepareImage } from '@/lib/photos';
 import { readRecipe } from '@/lib/scan';
@@ -17,12 +17,9 @@ export default function ScanScreen() {
   const [hasKey, setHasKey] = useState(true);
 
   useEffect(() => {
-    getApiKey().then((k) => setHasKey(!!k));
-    // Android can kill the app while the camera is open; pick the photo back up if so.
-    ImagePicker.getPendingResultAsync().then((res) => {
-      const r = res as ImagePicker.ImagePickerResult | null;
-      if (r && 'assets' in r && r.assets?.[0]) void handlePhoto(r.assets[0].uri);
-    }).catch(() => {});
+    getApiKey().then((k) => setHasKey(!!k)).catch(() => {});
+    const waiting = takePendingPhoto();
+    if (waiting) void handlePhoto(waiting);
   }, []);
 
   async function handlePhoto(uri: string) {

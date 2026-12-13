@@ -14,7 +14,7 @@ import { S, T } from '@/ui/theme';
 export default function Settings() {
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
-  useEffect(() => { getApiKey().then((k) => setKey(k ?? '')); }, []);
+  useEffect(() => { getApiKey().then((k) => setKey(k ?? '')).catch(() => {}); }, []);
 
   const guard = (name: string, fn: () => Promise<void>) => async () => {
     setBusy(name);

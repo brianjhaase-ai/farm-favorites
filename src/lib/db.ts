@@ -11,7 +11,10 @@ function getDb() {
     await db.execAsync('CREATE TABLE IF NOT EXISTS recipes (id TEXT PRIMARY KEY NOT NULL, json TEXT NOT NULL, updated_at INTEGER NOT NULL)');
     await loadSeeds(db);
     return db;
-  })();
+  })().catch((e) => {
+    dbp = null; // let the next call try again instead of failing until the app restarts
+    throw e;
+  });
   return dbp;
 }
 
@@ -33,13 +36,22 @@ async function loadSeeds(db: SQLite.SQLiteDatabase) {
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
+function parseRow(json: string): Recipe | null {
+  try {
+    const p = RecipeSchema.safeParse(JSON.parse(json));
+    return p.success ? p.data : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function listRecipes(): Promise<Recipe[]> {
   const db = await getDb();
   const rows = await db.getAllAsync<{ json: string }>('SELECT json FROM recipes ORDER BY updated_at DESC');
   const out: Recipe[] = [];
   for (const r of rows) {
-    const p = RecipeSchema.safeParse(JSON.parse(r.json));
-    if (p.success) out.push(p.data);
+    const p = parseRow(r.json);
+    if (p) out.push(p);
   }
   return out;
 }
@@ -48,8 +60,7 @@ export async function getRecipe(id: string): Promise<Recipe | null> {
   const db = await getDb();
   const row = await db.getFirstAsync<{ json: string }>('SELECT json FROM recipes WHERE id = ?', id);
   if (!row) return null;
-  const p = RecipeSchema.safeParse(JSON.parse(row.json));
-  return p.success ? p.data : null;
+  return parseRow(row.json);
 }
 
 /** Create (no id) or update a recipe. Returns the saved card. */

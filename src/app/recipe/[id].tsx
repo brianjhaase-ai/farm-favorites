@@ -27,19 +27,20 @@ export default function RecipeScreen() {
 
   const exec = async (key: string, fn: () => Promise<void>) => {
     setBusy(key);
-    try { await fn(); } catch (e) { Alert.alert('Could not share', (e as Error).message); } finally { setBusy(null); }
+    try { await fn(); } catch (e) { Alert.alert(key === 'photo' ? 'Could not add the photo' : 'Could not share', (e as Error).message); } finally { setBusy(null); }
   };
+  const safe = (fn: () => Promise<void>) => () => { fn().catch((e) => Alert.alert('Something went wrong', (e as Error).message)); };
   const addPhoto = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
     if (res.canceled) return;
-    const img = await prepareImage(res.assets[0].uri);
+    const img = await prepareImage(res.assets[0].uri, 1568, false);
     const saved = await saveRecipe({ ...r, photos: [...r.photos, keepPhoto(img.uri)] });
     setR(saved);
   };
   const removePhoto = (name: string) =>
     Alert.alert('Remove this photo?', 'It will be removed from this phone.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: async () => { const saved = await saveRecipe({ ...r, photos: r.photos.filter((x) => x !== name) }); deletePhotos([name]); setR(saved); } },
+      { text: 'Remove', style: 'destructive', onPress: safe(async () => { const saved = await saveRecipe({ ...r, photos: r.photos.filter((x) => x !== name) }); deletePhotos([name]); setR(saved); }) },
     ]);
   const sendImage = async () => {
     if (cardRef.current) await shareImage(cardRef.current, r.title);
@@ -47,7 +48,7 @@ export default function RecipeScreen() {
   const remove = () =>
     Alert.alert('Delete this recipe?', `"${r.title}" and its photos will be removed from this phone.`, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: async () => { await deleteRecipe(r.id); deletePhotos(r.photos); router.back(); } },
+      { text: 'Delete', style: 'destructive', onPress: safe(async () => { await deleteRecipe(r.id); deletePhotos(r.photos); router.back(); }) },
     ]);
 
   return (
@@ -55,7 +56,7 @@ export default function RecipeScreen() {
       <Stack.Screen options={{
         headerRight: () => (
           <Pressable accessibilityRole="button" accessibilityLabel={r.favorite ? 'Remove favorite' : 'Mark favorite'} hitSlop={12}
-            onPress={async () => { await setFavorite(r.id, !r.favorite); setR({ ...r, favorite: !r.favorite }); }}>
+            onPress={safe(async () => { await setFavorite(r.id, !r.favorite); setR({ ...r, favorite: !r.favorite }); })}>
             <Ionicons name={r.favorite ? 'heart' : 'heart-outline'} size={26} color={C.accent} />
           </Pressable>
         ),
@@ -67,7 +68,7 @@ export default function RecipeScreen() {
           <Text style={T.eyebrow}>Photos</Text>
           <ScrollView horizontal contentContainerStyle={{ gap: 10, alignItems: 'center' }}>
             {r.photos.map((p) => (
-              <Pressable key={p} accessibilityRole="button" accessibilityLabel="Recipe photo, press and hold to remove" onLongPress={() => removePhoto(p)}>
+              <Pressable key={p} accessibilityRole="button" accessibilityLabel={`Photo of ${r.title}. Press and hold to remove.`} onLongPress={() => removePhoto(p)}>
                 <Image source={{ uri: photoUri(p) }} style={{ width: 150, height: 200, borderRadius: 12 }} />
               </Pressable>
             ))}

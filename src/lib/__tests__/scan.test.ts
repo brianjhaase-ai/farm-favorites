@@ -28,3 +28,8 @@ test('readRecipe sends the image and maps errors', async () => {
   const bad = (async () => ({ ok: false, status: 401, json: async () => ({}) })) as any;
   await expect(readRecipe('k', { kind: 'text', text: 'x' }, bad)).rejects.toThrow(/rejected/);
 });
+
+test('readRecipe reports truncated replies', async () => {
+  const cut = (async () => ({ ok: true, status: 200, json: async () => ({ stop_reason: 'max_tokens', content: [{ type: 'text', text: '{"title":"x' }] }) })) as any;
+  await expect(readRecipe('k', { kind: 'text', text: 'x' }, cut)).rejects.toThrow(/too long/);
+});

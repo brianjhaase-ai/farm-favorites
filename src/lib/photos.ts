@@ -3,13 +3,27 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 const dir = () => new Directory(Paths.document, 'photos');
 
-/** Shrink a photo (fixes rotation and HEIC too) to a JPEG that is cheap to upload and store. */
-export async function prepareImage(uri: string, maxSide = 1600): Promise<{ uri: string; base64: string }> {
+/** Shrink a photo (fixes rotation and HEIC too) so its longer side is at most maxSide. Never enlarges. */
+export async function prepareImage(uri: string, maxSide = 1568, withBase64 = true): Promise<{ uri: string; base64: string }> {
   const ctx = ImageManipulator.manipulate(uri);
-  ctx.resize({ width: maxSide });
-  const ref = await ctx.renderAsync();
-  const out = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
-  return { uri: out.uri, base64: out.base64 ?? '' };
+  const first = await ctx.renderAsync(); // applies EXIF rotation, gives true dimensions
+  let ref = first;
+  let ctx2: ReturnType<typeof ImageManipulator.manipulate> | null = null;
+  try {
+    const longSide = Math.max(first.width, first.height);
+    if (longSide > maxSide) {
+      ctx2 = ImageManipulator.manipulate(first);
+      ctx2.resize(first.width >= first.height ? { width: maxSide } : { height: maxSide });
+      ref = await ctx2.renderAsync();
+    }
+    const out = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: withBase64 });
+    return { uri: out.uri, base64: out.base64 ?? '' };
+  } finally {
+    if (ref !== first) ref.release();
+    first.release();
+    ctx.release();
+    ctx2?.release();
+  }
 }
 
 /** Copy a photo into permanent storage; returns the file name to keep on the recipe. */

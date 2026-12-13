@@ -1,9 +1,9 @@
 import type { ExpoConfig } from 'expo/config';
 
-// Version comes from the release tag in CI (APP_VERSION=1.2.3, VERSION_CODE=10203).
+// Version comes from the release tag in CI (APP_VERSION=1.2.3, VERSION_CODE=1002003).
 const version = process.env.APP_VERSION ?? require('./package.json').version;
 const [maj, min, pat] = version.split('.').map((n: string) => parseInt(n, 10) || 0);
-const versionCode = parseInt(process.env.VERSION_CODE ?? '', 10) || maj * 10000 + min * 100 + pat;
+const versionCode = parseInt(process.env.VERSION_CODE ?? '', 10) || maj * 1000000 + min * 1000 + pat;
 
 const config: ExpoConfig = {
   name: 'Farm Favorites', // placeholder name

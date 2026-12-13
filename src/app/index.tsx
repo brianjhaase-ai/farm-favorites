@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import * as ImagePicker from 'expo-image-picker';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { setPendingPhoto } from '@/lib/draftStore';
 import { listRecipes } from '@/lib/db';
 import { CATEGORIES, type Recipe } from '@/lib/types';
 import { Button, Chip } from '@/ui/components';
@@ -14,11 +16,25 @@ const logo = require('../../assets/brand/logo-b-green.png');
 export default function Home() {
   const insets = useSafeAreaInsets();
   const [recipes, setRecipes] = useState<Recipe[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<string | null>(null);
   const [favOnly, setFavOnly] = useState(false);
 
-  useFocusEffect(useCallback(() => { listRecipes().then(setRecipes).catch(() => setRecipes([])); }, []));
+  useFocusEffect(useCallback(() => {
+    listRecipes().then((r) => { setLoadError(false); setRecipes(r); }).catch(() => { setLoadError(true); setRecipes([]); });
+  }, []));
+
+  // Android can close the app while the camera is open. If a photo is waiting, go finish reading it.
+  useEffect(() => {
+    ImagePicker.getPendingResultAsync().then((res) => {
+      const r = res as ImagePicker.ImagePickerResult | null;
+      if (r && 'assets' in r && r.assets?.[0]) {
+        setPendingPhoto(r.assets[0].uri);
+        router.push('/scan');
+      }
+    }).catch(() => {});
+  }, []);
 
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -61,8 +77,8 @@ export default function Home() {
           <View style={{ width: 150, height: 150, borderRadius: 75, backgroundColor: C.sage, alignItems: 'center', justifyContent: 'center' }}>
             <Image source={logo} style={{ width: 110, height: 110 }} resizeMode="contain" />
           </View>
-          <Text style={T.h2}>Your recipe box is empty</Text>
-          <Text style={[T.body, { textAlign: 'center', color: C.muted }]}>Snap a photo of a handwritten card, paste a recipe, or type one in.</Text>
+          <Text style={T.h2}>{loadError ? 'Could not open your recipes' : 'Your recipe box is empty'}</Text>
+          <Text style={[T.body, { textAlign: 'center', color: C.muted }]}>{loadError ? 'Your recipes are safe. Close and reopen the app to try again.' : 'Snap a photo of a handwritten card, paste a recipe, or type one in.'}</Text>
         </View>
       ) : (
         <FlatList
