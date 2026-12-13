@@ -1,0 +1,45 @@
+import type { RecipeDraft } from '@/lib/types';
+
+/** Starter recipes loaded once on first launch. A deleted starter never comes back. Add new ones to the end. */
+export const SEED_RECIPES: { id: string; recipe: RecipeDraft }[] = [
+  { id: 'seed-servatii-butter-tea-cookies', recipe: {
+      "title": "Servatii Butter Tea Cookies",
+      "description": "Servatii's butter cookie topped with a thick dollop of its boiled-butter icing.",
+      "category": "Desserts",
+      "servings": "5-6 dozen cookies",
+      "prepTime": "",
+      "cookTime": "16-18 min",
+      "ingredients": [
+          "# Cookie",
+          "8 oz (1 cup) unsalted butter, softened",
+          "3/4 cup granulated sugar",
+          "1/4 tsp salt",
+          "1 1/2 tsp pure vanilla extract",
+          "1 large egg yolk",
+          "2 cups all-purpose flour",
+          "# Boiled-Butter Icing (makes about 4 cups)",
+          "1 cup milk",
+          "6 tbsp flour",
+          "1/2 cup vegetable shortening",
+          "1/2 cup unsalted butter, softened",
+          "1 cup powdered sugar",
+          "1 tsp pure vanilla extract"
+      ],
+      "steps": [
+          "# Cookie",
+          "Beat the butter, sugar, salt and vanilla until smooth.",
+          "Mix in the egg yolk, scraping the bowl at least once.",
+          "Add the flour and mix briefly, just until combined.",
+          "Shape the cookies one of two ways: - For the bakery look, pipe half-dollar-size swirls with a star tip, 1/2\" apart. - Or roll the dough into a log the width of a half-dollar, wrap it, chill at least 2 hours, and slice 1/8\" thick.",
+          "Bake at 325°F on parchment for 16–18 min, until the edges are golden. Cool completely.",
+          "# Boiled-Butter Icing",
+          "Whisk the milk and flour in a saucepan. Simmer on low, whisking constantly, until thick like pudding (about 5 min).",
+          "Chill until fully cool (about 1 hr), with plastic wrap pressed on the surface. It must be cool or it will melt the butter.",
+          "Beat the shortening, butter, powdered sugar and vanilla until creamy.",
+          "Add the cooled milk-flour mixture and beat until smooth and fluffy.",
+          "Tint with gel color if you like. Pipe a thick dollop in the center of each cookie."
+      ],
+      "notes": "Source: Servatii's own recipe, shared by owner Gary Gottenbusch in Ohio Magazine (Feb 2014). The icing simmer and cool times were added later; the magazine doesn't give them.\\nYield: The magazine says about 2 dozen, but at tea-cookie size (half-dollar swirls) expect 5–6 dozen.\\n\\nChocolate Icing Variation (same texture)\\n- Full batch: Whisk 1/3 cup Dutch-process cocoa and 2 extra tbsp milk into the milk and flour before simmering, then continue as normal. If it tastes bitter, add 2–3 tbsp more powdered sugar.\\n- Half vanilla, half chocolate: Make two small bases, each with 1/2 cup milk and 3 tbsp flour. The chocolate one also gets 2–3 tbsp cocoa and 1 tbsp extra milk. Split the butter, shortening, sugar and vanilla evenly between them.\\n\\nStorage: This icing stays soft, so store the cookies in a single layer somewhere cool.\\nUse gel coloring rather than liquid so the icing doesn't thin out.",
+      "source": "Servatii's own recipe, shared by owner Gary Gottenbusch, via Ohio Magazine, Feb 2014"
+  } },
+];

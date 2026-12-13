@@ -1,4 +1,6 @@
 import * as SQLite from 'expo-sqlite';
+import { SEED_RECIPES } from '../data/seedRecipes';
+import { pendingSeeds } from './seed';
 import { RecipeSchema, type Recipe, type RecipeDraft } from './types';
 
 let dbp: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -7,9 +9,26 @@ function getDb() {
   dbp ??= (async () => {
     const db = await SQLite.openDatabaseAsync('farm-favorites.db');
     await db.execAsync('CREATE TABLE IF NOT EXISTS recipes (id TEXT PRIMARY KEY NOT NULL, json TEXT NOT NULL, updated_at INTEGER NOT NULL)');
+    await loadSeeds(db);
     return db;
   })();
   return dbp;
+}
+
+/** Load starter recipes once per phone; remember which so deleted ones stay deleted. */
+async function loadSeeds(db: SQLite.SQLiteDatabase) {
+  await db.execAsync('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)');
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key = 'seeded_ids'");
+  const loaded: string[] = row ? JSON.parse(row.value) : [];
+  const todo = pendingSeeds(SEED_RECIPES, loaded);
+  if (!todo.length) return;
+  const now = Date.now();
+  for (const s of todo) {
+    const recipe: Recipe = { favorite: false, photos: [], ...s.recipe, id: s.id, createdAt: now, updatedAt: now };
+    await db.runAsync('INSERT OR IGNORE INTO recipes (id, json, updated_at) VALUES (?, ?, ?)', recipe.id, JSON.stringify(recipe), now);
+    loaded.push(s.id);
+  }
+  await db.runAsync("INSERT OR REPLACE INTO meta (key, value) VALUES ('seeded_ids', ?)", JSON.stringify(loaded));
 }
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
