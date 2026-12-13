@@ -33,6 +33,14 @@ jobs:
               if curl -fsS -X PUT -H "$H" -H 'content-type: application/json' -d "{\"subdomain\":\"$n\"}" "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/subdomain" >/dev/null; then echo "Registered $n"; break; fi
             done
           else echo "Already registered: $CUR"; fi
+      - name: Create the database (first time only)
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
+        working-directory: sync
+        run: |
+          npx --yes wrangler@4 d1 create family-favorites || true
+          ID=$(npx --yes wrangler@4 d1 list --json | jq -r '.[] | select(.name=="family-favorites") | .uuid')
+          [ -n "$ID" ] || { echo "No database"; exit 1; }
+          sed -i "s/^database_id = .*/database_id = \"$ID\"/" wrangler.toml
       - name: Deploy
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
         working-directory: sync
