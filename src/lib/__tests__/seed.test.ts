@@ -29,3 +29,13 @@ test('pendingSeeds skips loaded ones', () => {
   expect(pendingSeeds([a, b], ['a']).map((s) => s.id)).toEqual(['b']);
   expect(pendingSeeds([a, b], ['a', 'b'])).toEqual([]);
 });
+
+test('Busken recipe content', () => {
+  const r = SEED_RECIPES[1].recipe;
+  expect(SEED_RECIPES[1].id).toBe('seed-busken-style-smiley-cookies');
+  expect(r.title).toBe('Busken-Style Smiley Cookies (Copycat)');
+  expect(r.ingredients).toHaveLength(17);
+  expect(r.steps).toHaveLength(10);
+  expect(r.steps[4]).toContain('Roll 1/4" thick and cut 3" rounds');
+  expect(r.notes).toContain('5 lb bag of flour');
+});
