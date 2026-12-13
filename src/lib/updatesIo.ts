@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { File, Paths } from 'expo-file-system';
 import * as IntentLauncher from 'expo-intent-launcher';
-import { checkForUpdate, type UpdateInfo } from './updates';
+import { checkForUpdate, compareVersions, fetchLatest, type UpdateInfo } from './updates';
 
 export function currentVersion(): string {
   return Constants.expoConfig?.version ?? '0.0.0';
@@ -11,6 +11,13 @@ export function checkNow(): Promise<UpdateInfo | null> {
   // Test builds (0.0.N) are signed with a throwaway key; a real release could not install over them.
   if (currentVersion().startsWith('0.0.')) return Promise.resolve(null);
   return checkForUpdate(currentVersion());
+}
+
+/** For the manual button: says what you have and what is newest, so "no update" is never a mystery. */
+export async function checkDetailed(): Promise<{ current: string; latest: UpdateInfo | null; newer: boolean }> {
+  const current = currentVersion();
+  const latest = await fetchLatest();
+  return { current, latest, newer: !!latest && !current.startsWith('0.0.') && compareVersions(latest.version, current) > 0 };
 }
 
 /**

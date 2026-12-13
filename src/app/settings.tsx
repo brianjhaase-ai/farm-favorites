@@ -6,7 +6,7 @@ import { Alert, ScrollView, View } from 'react-native';
 import { makeBackup, parseBackup } from '@/lib/backup';
 import { listRecipes, saveRecipe } from '@/lib/db';
 import { getApiKey, setApiKey } from '@/lib/secrets';
-import { checkNow, currentVersion, downloadAndInstall } from '@/lib/updatesIo';
+import { checkDetailed, currentVersion, downloadAndInstall } from '@/lib/updatesIo';
 import { Button, Field } from '@/ui/components';
 import { Text } from '@/ui/Text';
 import { S, T } from '@/ui/theme';
@@ -43,9 +43,19 @@ export default function Settings() {
   });
 
   const update = guard('update', async () => {
-    const info = await checkNow();
-    if (!info) { Alert.alert('Up to date', `You have the latest version (${currentVersion()}).`); return; }
-    Alert.alert('New version ready', `Version ${info.version} is available.`, [
+    let r;
+    try {
+      r = await checkDetailed();
+    } catch {
+      Alert.alert("Couldn't check", 'Could not reach the update server. Check your internet connection and try again.');
+      return;
+    }
+    if (!r.newer || !r.latest) {
+      Alert.alert('You are up to date', `You have version ${r.current}. The newest published version is ${r.latest ? r.latest.version : 'not available yet'}.`);
+      return;
+    }
+    const info = r.latest;
+    Alert.alert('New version ready', `Version ${info.version} is available (you have ${r.current}).`, [
       { text: 'Later', style: 'cancel' },
       { text: 'Update now', onPress: () => guard('update', () => downloadAndInstall(info))() },
     ]);

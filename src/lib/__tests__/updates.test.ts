@@ -1,4 +1,4 @@
-import { checkForUpdate, compareVersions, parseRelease } from '../updates';
+import { checkForUpdate, compareVersions, parseRelease, fetchLatest } from '../updates';
 
 const release = {
   tag_name: 'v1.2.0',
@@ -27,4 +27,11 @@ describe('update check', () => {
     expect(await checkForUpdate('1.2.0', fakeFetch(200, release))).toBeNull();
     expect(await checkForUpdate('1.0.0', fakeFetch(404, {}))).toBeNull();
   });
+});
+
+test('fetchLatest returns the newest release even when not newer', async () => {
+  const ok = (async () => ({ ok: true, status: 200, json: async () => ({ tag_name: 'v0.1.0', assets: [{ name: 'a-0.1.0.apk', browser_download_url: 'https://x/a.apk', size: 1 }] }) })) as any;
+  expect((await fetchLatest(ok))?.version).toBe('0.1.0');
+  const none = (async () => ({ ok: false, status: 404 })) as any;
+  expect(await fetchLatest(none)).toBeNull();
 });

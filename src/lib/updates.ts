@@ -48,12 +48,16 @@ export function parseRelease(json: any): UpdateInfo | null {
   };
 }
 
-/** Returns the newer release, or null if up to date / no release / offline. */
-export async function checkForUpdate(currentVersion: string, fetchImpl: typeof fetch = fetch): Promise<UpdateInfo | null> {
+/** The newest published release, whether or not it is newer than what is installed. Null if none yet. */
+export async function fetchLatest(fetchImpl: typeof fetch = fetch): Promise<UpdateInfo | null> {
   const res = await fetchImpl(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } });
   if (res.status === 404) return null; // no releases yet
   if (!res.ok) throw new Error(`GitHub returned HTTP ${res.status}`);
-  const info = parseRelease(await res.json());
-  if (!info) return null;
-  return compareVersions(info.version, currentVersion) > 0 ? info : null;
+  return parseRelease(await res.json());
+}
+
+/** Returns the newer release, or null if up to date / no release. Throws if GitHub can't be reached. */
+export async function checkForUpdate(currentVersion: string, fetchImpl: typeof fetch = fetch): Promise<UpdateInfo | null> {
+  const info = await fetchLatest(fetchImpl);
+  return info && compareVersions(info.version, currentVersion) > 0 ? info : null;
 }
