@@ -8,9 +8,10 @@ const PROMPT = `You are reading a photo of a recipe (handwritten, typed, or prin
 Transcribe it faithfully into JSON. Do not invent amounts or steps. If a word is unreadable, write [unclear].
 Return ONLY one JSON object with these keys:
 {"title": string, "description": string, "category": string, "servings": string, "prepTime": string, "cookTime": string,
- "ingredients": string[], "steps": string[], "notes": string, "source": string}
+ "ingredients": string[], "steps": string[], "variations": [{"title": string, "lines": string[]}], "notes": string, "source": string}
 Rules: one ingredient per array item with its amount (e.g. "2 cups flour"). One step per array item, without numbering.
 If the recipe has sections (e.g. "Crust", "Filling"), add an item starting with "# " before that section's lines, like "# Crust".
+variations are alternate versions written on the card (e.g. "Chocolate icing"): one object per variation with a short title and one line per option; use [] if none.
 category is one of: Breakfast, Mains, Sides, Soups, Salads, Breads, Desserts, Canning, Drinks, Other.
 source is who the recipe is from if written on the card (e.g. "Grandma Ruth"), otherwise "". Use "" for anything not present.`;
 
@@ -23,6 +24,7 @@ const ScanSchema = z.object({
   cookTime: z.string().default(''),
   ingredients: z.array(z.string()).default([]),
   steps: z.array(z.string()).default([]),
+  variations: z.array(z.object({ title: z.string(), lines: z.array(z.string()).default([]) })).default([]),
   notes: z.string().default(''),
   source: z.string().default(''),
 });
@@ -41,7 +43,7 @@ export function parseScanReply(text: string): RecipeDraft {
   const d = ScanSchema.parse(raw);
   const clean = (l: string[], keepHeadings: boolean) =>
     l.map((x) => (keepHeadings && x.startsWith('# ') ? x.trim() : stripMarker(x))).filter(Boolean);
-  return { ...d, ingredients: clean(d.ingredients, true), steps: clean(d.steps, true) };
+  return { ...d, ingredients: clean(d.ingredients, true), steps: clean(d.steps, true), variations: d.variations.map((v) => ({ title: v.title, lines: clean(v.lines, false) })).filter((v) => v.title || v.lines.length) };
 }
 
 type Source = { kind: 'image'; base64: string; mediaType: string } | { kind: 'text'; text: string };

@@ -1,6 +1,6 @@
 import type { Recipe, RecipeDraft } from './types';
 
-type Card = Pick<Recipe, 'title' | 'description' | 'category' | 'servings' | 'prepTime' | 'cookTime' | 'ingredients' | 'steps' | 'notes' | 'source'>;
+type Card = Pick<Recipe, 'title' | 'description' | 'category' | 'servings' | 'prepTime' | 'cookTime' | 'ingredients' | 'steps' | 'notes' | 'source'> & { variations?: Recipe['variations'] };
 
 const FRACS: Record<string, string> = { '1/2': '½', '1/3': '⅓', '2/3': '⅔', '1/4': '¼', '3/4': '¾', '1/8': '⅛', '3/8': '⅜', '5/8': '⅝', '7/8': '⅞' };
 /** Show typed fractions the way a recipe card does: "1 1/2 cups" becomes "1½ cups". */
@@ -9,6 +9,12 @@ export function prettyFractions(line: string): string {
     const f = FRACS[frac];
     return f ? `${pre}${whole ?? ''}${f}` : m;
   });
+}
+
+/** Split "Full batch: whisk the cocoa..." into a bold label and the rest, when a short label leads the line. */
+export function splitLabel(line: string): { label: string; rest: string } | null {
+  const m = line.match(/^([^:]{2,32}):\s+(.+)$/);
+  return m ? { label: m[1], rest: m[2] } : null;
 }
 
 export const isHeading = (line: string) => line.startsWith('# ');
@@ -52,6 +58,10 @@ export function recipeToText(r: Card): string {
       if (isHeading(l)) out.push(`\n${headingText(l)}:`);
       else out.push(`${++n}. ${prettyFractions(l)}`);
     }
+  }
+  for (const v of r.variations ?? []) {
+    out.push('', v.title.toUpperCase());
+    for (const l of v.lines) out.push(`- ${prettyFractions(l)}`);
   }
   if (r.notes) out.push('', 'NOTES', r.notes);
   if (r.source) out.push('', `From: ${r.source}`);
@@ -102,6 +112,7 @@ ${r.description ? `<p class="desc">${esc(r.description)}</p>` : ''}
 ${meta.length ? `<div class="meta">${meta.map(([k, v]) => `<span><b>${k}:</b> ${esc(v)}</span>`).join('')}</div>` : ''}
 ${r.ingredients.length ? `<h2>Ingredients</h2><ul>${ingredients}</ul>` : ''}
 ${r.steps.length ? `<h2>Directions</h2><ol>${steps}</ol>` : ''}
+${(r.variations ?? []).map((v) => `<h2>${esc(v.title)}</h2><ul>${v.lines.map((l) => `<li>${esc(prettyFractions(l))}</li>`).join('')}</ul>`).join('')}
 ${r.notes ? `<h2>Notes</h2><div class="notes">${esc(r.notes)}</div>` : ''}
 ${r.source ? `<div class="foot">From: ${esc(r.source)}</div>` : ''}
 </div></div></body></html>`.replace(/<ul><\/ul>|<ol[^>]*><\/ol>/g, '');
@@ -118,13 +129,15 @@ export function fileSafeName(title: string): string {
 export function parseRecipeText(raw: string): RecipeDraft {
   const lines = toLines(raw);
   const draft: RecipeDraft = { title: '', description: '', category: '', servings: '', prepTime: '', cookTime: '', ingredients: [], steps: [], notes: '', source: '' };
-  let mode: 'top' | 'ing' | 'steps' | 'notes' = 'top';
+  let mode: 'top' | 'ing' | 'steps' | 'notes' | 'var' = 'top';
+  const variations: { title: string; lines: string[] }[] = [];
   const desc: string[] = [];
   for (const line of lines) {
     const key = line.replace(/[:\s]+$/, '').toLowerCase();
     if (key === 'ingredients') { mode = 'ing'; continue; }
     if (['directions', 'instructions', 'method', 'steps', 'preparation'].includes(key)) { mode = 'steps'; continue; }
     if (key === 'notes' || key === 'tips') { mode = 'notes'; continue; }
+    if (/^variations?$/.test(key)) { mode = 'var'; continue; }
     const serves = line.match(/^(?:serves|servings|yield|makes)\s*:?\s*(.+)$/i);
     if (serves && mode === 'top') { draft.servings = serves[1]; continue; }
     const prep = line.match(/^prep(?:\s*time)?\s*:?\s*(.+)$/i);
@@ -136,8 +149,14 @@ export function parseRecipeText(raw: string): RecipeDraft {
       else desc.push(line);
     } else if (mode === 'ing') draft.ingredients.push(stripMarker(line));
     else if (mode === 'steps') draft.steps.push(stripMarker(line));
-    else draft.notes += (draft.notes ? '\n' : '') + line;
+    else if (mode === 'var') {
+      if (/^\s*[-*•▪◦]\s+/.test(line)) {
+        if (variations.length === 0) variations.push({ title: 'Variation', lines: [] });
+        variations[variations.length - 1].lines.push(stripMarker(line));
+      } else variations.push({ title: line.replace(/[:\s]+$/, ''), lines: [] });
+    } else draft.notes += (draft.notes ? '\n' : '') + line;
   }
   draft.description = desc.join(' ');
+  draft.variations = variations;
   return draft;
 }

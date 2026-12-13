@@ -33,3 +33,8 @@ test('readRecipe reports truncated replies', async () => {
   const cut = (async () => ({ ok: true, status: 200, json: async () => ({ stop_reason: 'max_tokens', content: [{ type: 'text', text: '{"title":"x' }] }) })) as any;
   await expect(readRecipe('k', { kind: 'text', text: 'x' }, cut)).rejects.toThrow(/too long/);
 });
+
+test('parseScanReply reads variations', () => {
+  const d = parseScanReply('{"title":"Cake","variations":[{"title":"Chocolate","lines":["- add cocoa","Half: split"]}]}');
+  expect(d.variations).toEqual([{ title: 'Chocolate', lines: ['add cocoa', 'Half: split'] }]);
+});

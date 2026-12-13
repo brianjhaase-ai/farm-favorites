@@ -1,1 +1,1 @@
-Shared pictures and PDFs now come with a message: "Here's the recipe for ...". Plain-text shares start with the same line.
+Variations: recipes can now have their own Variations section (like a chocolate icing), shown in a box on the card and included when you share. Add them with the new "Add a variation" button when editing. Shared pictures and PDFs come with a "Here's the recipe for ..." message.

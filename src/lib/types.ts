@@ -11,6 +11,8 @@ export const RecipeSchema = z.object({
   cookTime: z.string().default(''),
   ingredients: z.array(z.string()).default([]),
   steps: z.array(z.string()).default([]),
+  /** Alternate versions of the recipe, e.g. "Chocolate icing". Each has a title and lines. */
+  variations: z.array(z.object({ title: z.string(), lines: z.array(z.string()).default([]) })).default([]),
   notes: z.string().default(''),
   source: z.string().default(''),
   /** File names (not paths) of the original photos, kept in the app's documents folder. */
@@ -22,7 +24,8 @@ export const RecipeSchema = z.object({
 export type Recipe = z.infer<typeof RecipeSchema>;
 
 /** What a scan or paste produces before it becomes a saved card. */
-export type RecipeDraft = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'favorite' | 'photos'> & { photos?: string[] };
+export type Variation = Recipe['variations'][number];
+export type RecipeDraft = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'favorite' | 'photos' | 'variations'> & { photos?: string[]; variations?: Variation[] };
 
 export const CATEGORIES = ['Breakfast', 'Mains', 'Sides', 'Soups', 'Salads', 'Breads', 'Desserts', 'Canning', 'Drinks', 'Other'];
 

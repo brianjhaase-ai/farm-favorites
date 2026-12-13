@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { forwardRef } from 'react';
 import { View } from 'react-native';
 import { Gingham } from './Gingham';
-import { headingText, isHeading, prettyFractions } from '@/lib/format';
+import { headingText, isHeading, prettyFractions, splitLabel } from '@/lib/format';
 import type { Recipe } from '@/lib/types';
 import { Text } from './Text';
 import { C, T } from './theme';
@@ -51,6 +51,27 @@ export const RecipeCard = forwardRef<CardHandle, { recipe: Recipe }>(function Re
           </View>
         ),
       )}
+      {(r.variations ?? []).map((v, vi) => (
+        <View key={vi} style={{ marginTop: 20, backgroundColor: C.sage, borderRadius: 12, padding: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+            <Ionicons name="color-wand-outline" size={16} color={C.primary} />
+            <Text style={[T.eyebrow, { flex: 1 }]}>Variation</Text>
+          </View>
+          <Text style={[T.h2, { fontSize: 22, marginBottom: 6 }]}>{v.title}</Text>
+          {v.lines.map((l, li) => {
+            const sp = splitLabel(l);
+            return (
+              <View key={li} style={{ flexDirection: 'row', gap: 10, marginVertical: 3 }}>
+                <Text style={[T.body, { color: C.sageInk }]}>✦</Text>
+                <Text style={[T.body, { flex: 1 }]}>
+                  {sp ? <Text style={{ fontWeight: '700', color: C.primary }}>{sp.label}: </Text> : null}
+                  {prettyFractions(sp ? sp.rest : l)}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      ))}
       {r.notes ? (
         <View style={{ backgroundColor: C.sage, borderLeftWidth: 4, borderLeftColor: C.sageInk, borderRadius: 8, padding: 12, marginTop: 20 }}>
           <Text style={[T.eyebrow, { marginBottom: 4 }]}>Notes</Text>

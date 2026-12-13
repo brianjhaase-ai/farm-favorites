@@ -1,4 +1,4 @@
-import { shareCaption, prettyFractions, parseRecipeText, recipeToHtml, recipeToText, stripMarker, fileSafeName } from '../format';
+import { splitLabel, shareCaption, prettyFractions, parseRecipeText, recipeToHtml, recipeToText, stripMarker, fileSafeName } from '../format';
 
 const card = {
   title: 'Grandma <Pie>', description: 'Sweet.', category: 'Desserts', servings: '8', prepTime: '20 min', cookTime: '1 hr',
@@ -72,4 +72,28 @@ test('shareCaption names the recipe', () => {
   expect(shareCaption('Servatii Butter Tea Cookies')).toBe("Here's the recipe for Servatii Butter Tea Cookies, from our family recipe box. Enjoy! ♥");
   expect(shareCaption('  ')).toContain('a recipe');
   expect(recipeToText({ ...card }).split('\n')[0]).toContain("Here's the recipe for Grandma <Pie>");
+});
+
+describe('variations', () => {
+  const v = { ...card, variations: [{ title: 'Chocolate icing', lines: ['Full batch: add 1/3 cup cocoa', 'Half batch: split it'] }] };
+  test('appear in text and html', () => {
+    expect(recipeToText(v)).toContain('CHOCOLATE ICING');
+    expect(recipeToText(v)).toContain('- Full batch: add ⅓ cup cocoa');
+    expect(recipeToHtml(v)).toContain('<h2>Chocolate icing</h2>');
+    expect(recipeToHtml(v)).toContain('<li>Half batch: split it</li>');
+  });
+  test('cards without variations are unchanged', () => {
+    expect(recipeToText(card)).not.toContain('CHOCOLATE');
+  });
+  test('parseRecipeText reads a Variations section', () => {
+    const d = parseRecipeText('Cake\nIngredients\n1 egg\nDirections\nBake\nVariations\nChocolate icing:\n- Full batch: cocoa\n- Half batch: split\nLemon\n- Use lemon');
+    expect(d.variations).toEqual([
+      { title: 'Chocolate icing', lines: ['Full batch: cocoa', 'Half batch: split'] },
+      { title: 'Lemon', lines: ['Use lemon'] },
+    ]);
+  });
+  test('splitLabel', () => {
+    expect(splitLabel('Full batch: whisk it')).toEqual({ label: 'Full batch', rest: 'whisk it' });
+    expect(splitLabel('Just a line')).toBeNull();
+  });
 });
