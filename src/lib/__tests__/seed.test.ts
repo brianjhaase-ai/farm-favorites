@@ -16,10 +16,11 @@ test('Servatii recipe content', () => {
   const r = SEED_RECIPES[0].recipe;
   expect(r.title).toBe('Servatii Butter Tea Cookies');
   expect(r.ingredients).toHaveLength(14);
-  expect(r.steps).toHaveLength(12);
+  expect(r.steps).toHaveLength(13);
   expect(r.steps[4]).toContain('1/2" apart');
+  expect(r.steps[5]).toMatch(/^Or roll the dough/);
   expect(r.notes).toContain('Chocolate Icing Variation');
-  expect(recipeToText({ ...r }).split('\n').filter((l) => /^\d+\. /.test(l))).toHaveLength(10);
+  expect(recipeToText({ ...r }).split('\n').filter((l) => /^\d+\. /.test(l))).toHaveLength(11);
 });
 
 test('pendingSeeds skips loaded ones', () => {
