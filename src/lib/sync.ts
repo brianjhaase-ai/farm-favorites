@@ -18,7 +18,7 @@ export async function getFamilyMembers(): Promise<FamilyMember[]> {
   }
 }
 
-export type SyncResult = { sent: number; got: number; removed: number; photosSent: number; photosGot: number; unreadable: number };
+export type SyncResult = { sent: number; got: number; removed: number; photosSent: number; photosGot: number; photosFailed: number; unreadable: number; total: number };
 
 export const getSyncKey = () => getMeta('sync_key');
 export async function setSyncKey(key: string | null): Promise<void> {
@@ -68,7 +68,7 @@ async function run(): Promise<SyncResult | null> {
   const started = Date.now();
   const lastPush = Number((await getMeta('sync_push')) ?? 0) || 0;
   let since = Number((await getMeta('sync_seq')) ?? 0) || 0;
-  const res: SyncResult = { sent: 0, got: 0, removed: 0, photosSent: 0, photosGot: 0, unreadable: 0 };
+  const res: SyncResult = { sent: 0, got: 0, removed: 0, photosSent: 0, photosGot: 0, photosFailed: 0, unreadable: 0, total: 0 };
 
   const me = await getMember();
   const recipes = await listRecipes();
@@ -78,19 +78,24 @@ async function run(): Promise<SyncResult | null> {
   // Pictures go first, so a recipe never shows up on another phone without them.
   const names = [...new Set(queue.filter((w) => !w.deleted).flatMap((w) => (JSON.parse(w.json) as { photos?: string[] }).photos ?? []))].filter(photoExists);
   if (names.length) {
-    const { missing } = await call<{ missing: string[] }>(c, '/photos/missing', { method: 'POST', body: JSON.stringify({ names }) });
-    const bytes = await readPhotos(missing);
-    for (const [name, b] of bytes) {
-      await call(c, `/photo/${encodeURIComponent(name)}`, { method: 'PUT', body: bytesToBase64(b) });
-      res.photosSent++;
-    }
+    try {
+      const { missing } = await call<{ missing: string[] }>(c, '/photos/missing', { method: 'POST', body: JSON.stringify({ names }) });
+      const bytes = await readPhotos(missing);
+      for (const [name, b] of bytes) {
+        try {
+          await call(c, `/photo/${encodeURIComponent(name)}`, { method: 'PUT', body: bytesToBase64(b) });
+          res.photosSent++;
+        } catch { res.photosFailed++; } // one bad picture must never keep the recipes from being shared
+      }
+    } catch { res.photosFailed++; }
   }
 
   const incomingAll: Wire[] = [];
   for (let guard = 0; guard < 50; guard++) {
     const batch = queue.slice(0, 200);
     queue = queue.slice(200);
-    const r = await call<{ recipes: Wire[]; seq: number; more: boolean; members?: FamilyMember[] }>(c, '/sync', { method: 'POST', body: JSON.stringify({ since, recipes: batch, member: me }) });
+    const r = await call<{ recipes: Wire[]; seq: number; more: boolean; members?: FamilyMember[]; total?: number }>(c, '/sync', { method: 'POST', body: JSON.stringify({ since, recipes: batch, member: me }) });
+    if (typeof r.total === 'number') res.total = r.total;
     if (r.members) await setMeta('family_members', JSON.stringify(r.members));
     res.sent += batch.length;
     incomingAll.push(...r.recipes);

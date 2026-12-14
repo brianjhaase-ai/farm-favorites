@@ -75,7 +75,7 @@ export default {
         const seqNow = Number((await db.prepare("SELECT v FROM meta WHERE k = 'seq'").first()).v);
         const last = list.length ? list[list.length - 1].seq : seqNow;
         const more = list.length === 200;
-        return json({ recipes: list.map((r) => ({ id: r.id, json: r.json, updatedAt: r.updatedAt, deleted: !!r.deleted })), seq: more ? last : seqNow, more, members });
+        return json({ recipes: list.map((r) => ({ id: r.id, json: r.json, updatedAt: r.updatedAt, deleted: !!r.deleted })), seq: more ? last : seqNow, more, members, total: Number((await db.prepare('SELECT COUNT(*) AS n FROM recipes WHERE deleted = 0').first()).n) });
       }
 
       if (url.pathname === '/photos/missing' && request.method === 'POST') {

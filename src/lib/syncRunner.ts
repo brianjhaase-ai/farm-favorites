@@ -11,7 +11,7 @@ export const getSyncStatus = () => status;
 export const onSyncStatus = (f: (s: SyncStatus) => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 
 export const describeSync = (r: SyncResult) =>
-  r.sent || r.got || r.removed ? `Synced: ${r.got} new or updated from family, ${r.sent} sent${r.removed ? `, ${r.removed} removed` : ''}.` : 'Everything is up to date.';
+  `${r.sent || r.got || r.removed ? `Synced: ${r.got} new or updated from family, ${r.sent} sent${r.removed ? `, ${r.removed} removed` : ''}.` : 'Everything is up to date.'} The family box holds ${r.total} recipe${r.total === 1 ? '' : 's'}.${r.photosFailed ? ` ${r.photosFailed} photo${r.photosFailed === 1 ? '' : 's'} could not be sent yet.` : ''}`;
 
 let last = 0;
 /** Sync now (used by the button). Throws nothing; the outcome is in the status. */
