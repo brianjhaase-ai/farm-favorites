@@ -27,7 +27,23 @@ export async function checkDetailed(): Promise<{ current: string; latest: Update
 export async function downloadAndInstall(info: UpdateInfo): Promise<void> {
   const target = new File(Paths.cache, info.apkName);
   if (target.exists) target.delete();
-  const file = await File.downloadFileAsync(info.apkUrl, target);
+  // A phone's connection often drops for a moment (mobile data, changing towers), so try three times before giving up.
+  let file: File | null = null;
+  let lastError = '';
+  for (let attempt = 0; attempt < 3 && !file; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, attempt * 3000));
+    try {
+      if (target.exists) target.delete();
+      file = await File.downloadFileAsync(info.apkUrl, target);
+    } catch (e) {
+      lastError = (e as Error).message;
+    }
+  }
+  if (!file) {
+    throw new Error(/resolve host|UnknownHost|network|timeout|connect/i.test(lastError)
+      ? 'Your phone could not reach the internet just now. Move to Wi-Fi or a spot with better signal and tap Try again.'
+      : lastError);
+  }
   const FLAG_GRANT_READ_URI_PERMISSION = 1;
   const FLAG_ACTIVITY_NEW_TASK = 0x10000000;
   await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {

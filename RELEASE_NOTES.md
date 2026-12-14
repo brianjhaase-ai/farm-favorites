@@ -1,3 +1,5 @@
+Family Favorites 1.5.2
+- Updating retries the download automatically if your connection drops, and says plainly when the phone has no internet.
 Family Favorites 1.5.1
 - Fixes recipes that never reached the family box from a phone that had synced with an older version: this update sends all your recipes once more.
 Family Favorites 1.5.0
