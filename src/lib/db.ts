@@ -172,7 +172,12 @@ export async function setMemberName(raw: string): Promise<Member> {
   await setMeta('member_name', name);
   const me = { id, name };
   const changed = stampMine(await listRecipes(), me);
-  if (changed.length) await applyPlan({ add: [], update: changed, unchanged: 0, skippedDeleted: 0, skippedMine: 0 });
+  if (changed.length) {
+    // Counts as a change (new edit time) so the shared box carries the name to the rest of the family.
+    const now = Date.now();
+    await applyPlan({ add: [], update: changed.map((r) => ({ ...r, updatedAt: Math.max(now, r.updatedAt + 1) })), unchanged: 0, skippedDeleted: 0, skippedMine: 0 });
+    notifyLocalEdit();
+  }
   return me;
 }
 
