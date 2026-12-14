@@ -39,13 +39,15 @@ export type TimerDeps = {
   /** Ask the phone to ring at the end, even if the app is closed. Returns an id, or null if it could not. */
   schedule: (label: string, seconds: number) => Promise<string | null>;
   cancel: (id: string) => Promise<void>;
+  /** Called after every change, so the running timers can be saved and survive the app closing. */
+  onChange?: (timers: Timer[]) => void;
 };
 
 export function createTimerStore(deps: TimerDeps) {
   let timers: Timer[] = [];
   let n = 0;
   const listeners = new Set<() => void>();
-  const emit = () => { timers = [...timers]; listeners.forEach((l) => l()); };
+  const emit = () => { timers = [...timers]; deps.onChange?.(timers); listeners.forEach((l) => l()); };
   // Alarm changes for one timer run one after another, so quick taps never leave a stray alarm behind.
   const queues = new Map<string, Promise<void>>();
   const enqueue = (id: string, job: () => Promise<void>): Promise<void> => {
@@ -71,6 +73,15 @@ export function createTimerStore(deps: TimerDeps) {
 
   return {
     get: () => timers,
+    /** Put back timers saved before the app closed. Ones that ran out long ago are dropped; recent ones show as finished. */
+    restore(saved: Timer[]) {
+      const now = deps.now();
+      const ok = saved.filter((t) => t && typeof t.id === 'string' && typeof t.endsAt === 'number' && now - t.endsAt < 10 * 60_000 && !timers.some((x) => x.id === t.id));
+      if (!ok.length) return;
+      for (const t of ok) { const k = Number(t.id.replace(/^t/, '')); if (k > n) n = k; }
+      timers = [...timers, ...ok.map((t) => ({ ...t, finished: t.finished || t.endsAt <= now }))];
+      emit();
+    },
     subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
     async start(label: string, seconds: number): Promise<Timer> {
       const t: Timer = { id: `t${++n}`, label, endsAt: deps.now() + seconds * 1000, notifId: null, finished: false };

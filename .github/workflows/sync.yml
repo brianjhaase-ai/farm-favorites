@@ -30,10 +30,12 @@ jobs:
           ACC=$(curl -fsS -H "$H" https://api.cloudflare.com/client/v4/accounts | jq -r '.result[0].id')
           [ -n "$ACC" ] && [ "$ACC" != null ] || { echo "Could not read the Cloudflare account"; exit 1; }
           CUR=$(curl -fsS -H "$H" "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/subdomain" | jq -r '.result.subdomain // empty')
+          # The app has the address https://family-favorites-sync.haase-family.workers.dev built in, so it must be exactly this one.
           if [ -z "$CUR" ]; then
-            for n in haase-family haase-family-recipes haase-recipes-$RANDOM; do
-              if curl -fsS -X PUT -H "$H" -H 'content-type: application/json' -d "{\"subdomain\":\"$n\"}" "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/subdomain" >/dev/null; then echo "Registered $n"; break; fi
-            done
+            curl -fsS -X PUT -H "$H" -H 'content-type: application/json' -d '{"subdomain":"haase-family"}' "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/subdomain" >/dev/null || { echo "::error::Could not register haase-family.workers.dev (taken?). The app expects that exact address."; exit 1; }
+            echo "Registered haase-family"
+          elif [ "$CUR" != "haase-family" ]; then
+            echo "::error::This Cloudflare account uses the address '$CUR', but the app expects haase-family. Deploying would put the box where phones cannot find it."; exit 1
           else echo "Already registered: $CUR"; fi
       - name: Create the database (first time only)
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}

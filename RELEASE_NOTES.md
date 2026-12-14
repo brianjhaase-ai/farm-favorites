@@ -1,3 +1,11 @@
+Family Favorites 1.5.0
+- Edits can no longer be silently lost. If someone edits a recipe at the same time as you, yours is kept as a private copy ending in "(your version)". A wrong clock on a phone can no longer make its edits lose.
+- Only the person who posted a recipe controls who can edit it or whether it is private. Other editors can change the text, but not the owner or the sharing settings.
+- The family box is safer: too many wrong code guesses lock the guesser out for a few minutes, and only "Start our family box" (8+ characters, or tap "Make me a code") can claim an empty box. Joining never does.
+- Using two phones? Under the people icon, "Is one of these also you?" makes a phone post as you. Backups now remember your family name.
+- A long first sync keeps its progress if it is interrupted, and an edit made while syncing is never overwritten.
+- "Make my copy" copies start private. Kitchen timers survive closing the app. Text size is capped so huge phone text settings cannot break screens. Reading handwriting waits longer before giving up and never repeats a request that may still be running.
+- Behind the scenes: unused pictures on the box are cleaned up, and the release build can no longer write to the repository.
 Family Favorites 1.4.3
 - Sharing is much more reliable: new phones now get every recipe, photos that fail to send are retried, and a stuck connection no longer freezes syncing. If something is wrong, the home screen says so.
 - Delete is only for the person who posted a recipe (or someone they allowed). Everyone else gets "Hide on this phone". The Delete dialog now says when it removes a recipe for the whole family.

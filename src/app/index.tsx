@@ -16,7 +16,7 @@ import { Text } from '@/ui/Text';
 import { S, useTheme } from '@/ui/theme';
 
 export default function Home() {
-  const { C, T } = useTheme();
+  const { C, T, scale } = useTheme();
   const insets = useSafeAreaInsets();
   const [recipes, setRecipes] = useState<Recipe[] | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -87,7 +87,7 @@ export default function Home() {
             onChangeText={setQ}
             placeholder="Search recipes"
             placeholderTextColor={C.textSecondary}
-            style={{ flex: 1, color: C.text, fontSize: 18, paddingVertical: 12, paddingLeft: 8 }}
+            style={{ flex: 1, color: C.text, fontSize: 18 * scale, paddingVertical: 12, paddingLeft: 8 }}
           />
         </View>
       </View>

@@ -27,6 +27,8 @@ export const RecipeSchema = z.object({
   private: z.boolean().default(false),
   /** Family members the poster lets edit this recipe: member ids, or "*" for everyone. */
   editors: z.array(z.string()).default([]),
+  /** When the poster last changed who owns/may edit/can see this recipe. The newest setting wins, whoever edited the text. */
+  permsAt: z.number().default(0),
   /** Id of the family recipe this is a personal copy of. */
   copiedFrom: z.string().default(''),
   createdAt: z.number(),
@@ -36,7 +38,7 @@ export type Recipe = z.infer<typeof RecipeSchema>;
 
 /** What a scan or paste produces before it becomes a saved card. */
 export type Variation = Recipe['variations'][number];
-export type RecipeDraft = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'favorite' | 'photos' | 'variations' | 'tags' | 'authorId' | 'authorName' | 'private' | 'copiedFrom' | 'editors'> & { photos?: string[]; variations?: Variation[]; tags?: string[]; authorId?: string; authorName?: string; private?: boolean; copiedFrom?: string; editors?: string[] };
+export type RecipeDraft = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'favorite' | 'photos' | 'variations' | 'tags' | 'authorId' | 'authorName' | 'private' | 'copiedFrom' | 'editors' | 'permsAt'> & { photos?: string[]; variations?: Variation[]; tags?: string[]; authorId?: string; authorName?: string; private?: boolean; copiedFrom?: string; editors?: string[]; permsAt?: number };
 
 export const CATEGORIES = ['Breakfast', 'Mains', 'Sides', 'Soups', 'Salads', 'Breads', 'Desserts', 'Canning', 'Drinks', 'Other'];
 

@@ -5,7 +5,7 @@ import { Alert, Pressable, ScrollView, Switch, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { makeBackup, makeBackupZip, readBackup } from '@/lib/backup';
 import { pickedBytes, saveAndShareFile } from '@/lib/fileIo';
-import { applyPlan, listRecipes, markBackedUp } from '@/lib/db';
+import { applyPlan, getIdentity, listRecipes, markBackedUp, restoreIdentity } from '@/lib/db';
 import { planMerge } from '@/lib/family';
 import { photoExists, photosSize, readPhotos, restorePhoto } from '@/lib/photos';
 import { getApiKey, setApiKey } from '@/lib/secrets';
@@ -40,13 +40,13 @@ export default function Settings() {
     ]);
   };
   const backupTextOnly = guard('backup', async () => {
-    await writeAndShare(`farm-favorites-backup-${stamp()}.json`, makeBackup(await listRecipes()), 'application/json');
+    await writeAndShare(`farm-favorites-backup-${stamp()}.json`, makeBackup(await listRecipes(), undefined, await getIdentity()), 'application/json');
   });
   const backupWithPhotos = guard('backup', async () => {
     const recipes = await listRecipes();
     const names = recipes.flatMap((r) => r.photos);
     const photos = await readPhotos(names);
-    const zip = makeBackupZip(recipes, photos);
+    const zip = makeBackupZip(recipes, photos, undefined, await getIdentity());
     await writeAndShare(`farm-favorites-backup-${stamp()}.zip`, zip, 'application/zip');
   });
   const backup = guard('backup', async () => {
@@ -64,13 +64,14 @@ export default function Settings() {
   const restore = guard('restore', async () => {
     const res = await DocumentPicker.getDocumentAsync({ type: ['application/zip', 'application/x-zip-compressed', 'application/json', 'text/plain', '*/*'], copyToCacheDirectory: true });
     if (res.canceled) return;
-    const { recipes, skipped, photos } = readBackup(await pickedBytes(res.assets[0]));
+    const { recipes, skipped, photos, identity } = readBackup(await pickedBytes(res.assets[0]));
+    const nameBack = await restoreIdentity(identity);
     const plan = planMerge(await listRecipes(), recipes, 'restore');
     let photosBack = 0;
     for (const [name, bytes] of photos) if (restorePhoto(name, bytes)) photosBack++;
     const fix = (r: (typeof recipes)[number]) => ({ ...r, photos: r.photos.filter((n) => photoExists(n)) });
     await applyPlan({ ...plan, add: plan.add.map(fix), update: plan.update.map(fix) }); // all or nothing, each keeps its own edit date
-    Alert.alert('Restored', `${plan.add.length} recipes added${plan.update.length ? `, ${plan.update.length} updated to the newer copy` : ''}${plan.unchanged ? `, ${plan.unchanged} already up to date` : ''}${photosBack ? `, ${photosBack} photos restored` : ''}${skipped ? `, ${skipped} unreadable skipped` : ''}.`);
+    Alert.alert('Restored', `${plan.add.length} recipes added${plan.update.length ? `, ${plan.update.length} updated to the newer copy` : ''}${plan.unchanged ? `, ${plan.unchanged} already up to date` : ''}${photosBack ? `, ${photosBack} photos restored` : ''}${skipped ? `, ${skipped} unreadable skipped` : ''}${nameBack ? `. Your family name (${identity.member?.name}) was restored too` : ''}.`);
   });
 
   const update = guard('update', async () => {

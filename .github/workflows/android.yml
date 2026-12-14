@@ -10,8 +10,9 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+# The build can only read the repository. Only the small "release" job at the end may publish.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-${{ github.ref }}
@@ -21,10 +22,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
     env:
       HAS_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # so a tag can be checked against the branches that are allowed to release
 
       - uses: actions/setup-node@v4
         with:
@@ -57,6 +63,11 @@ jobs:
           RELEASE=false
           V="0.0.${GITHUB_RUN_NUMBER}"
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            # A tag can only release code that is already on one of the two release branches.
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main 2>/dev/null && ! git merge-base --is-ancestor "$GITHUB_SHA" origin/claude/youthful-brahmagupta-ev3zxq 2>/dev/null; then
+              echo "::error::This tag points at code that is not on a release branch, so it will not be published."
+              exit 1
+            fi
             V="${GITHUB_REF#refs/tags/v}"; RELEASE=true
           elif [ "$HAS_SIGNING" = "true" ] && { [ "$GITHUB_REF" = "refs/heads/main" ] || [ "$GITHUB_REF" = "refs/heads/claude/youthful-brahmagupta-ev3zxq" ]; }; then
             # Only these two branches can publish a release, so a stray feature branch never reaches the family's phones.
@@ -147,19 +158,29 @@ jobs:
           path: dist/*.apk
           retention-days: 30
 
+  # Publishing is a separate job so the build above never holds permission to write to the repository.
+  release:
+    needs: build
+    if: needs.build.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4 # for RELEASE_NOTES.md
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk-${{ needs.build.outputs.version }}
+          path: dist
       - name: Add fixed-name copy for invite links
-        if: steps.version.outputs.release == 'true'
         # Lets one link always fetch the newest app: .../releases/latest/download/farm-favorites.apk
-        run: |
-          cp "dist/farm-favorites-${{ steps.version.outputs.version }}.apk" dist/farm-favorites.apk
-
+        run: cp "dist/farm-favorites-${{ needs.build.outputs.version }}.apk" dist/farm-favorites.apk
       - name: Publish GitHub Release
-        if: steps.version.outputs.release == 'true'
         uses: softprops/action-gh-release@v2
         with:
           overwrite_files: false
-          tag_name: v${{ steps.version.outputs.version }}
+          tag_name: v${{ needs.build.outputs.version }}
           target_commitish: ${{ github.sha }}
-          name: Farm Favorites ${{ steps.version.outputs.version }}
+          name: Family Favorites ${{ needs.build.outputs.version }}
           body_path: RELEASE_NOTES.md
           files: dist/*.apk

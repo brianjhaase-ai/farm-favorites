@@ -1,11 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, Switch, View } from 'react-native';
-import { claimRecipes, getMember, getMeta, getMyEditors, listRecipes, setMemberName, setMyEditors, unclaimedRecipes } from '@/lib/db';
+import { adoptMember, claimRecipes, getMember, getMeta, getMyEditors, listRecipes, setMemberName, setMyEditors, unclaimedRecipes } from '@/lib/db';
 import type { Recipe } from '@/lib/types';
 import { EVERYONE } from '@/lib/family';
 import { describeImport, importPack, sendPack } from '@/lib/familyIo';
 import { inviteFamily } from '@/lib/shareIo';
-import { connectWithWord, getFamilyMembers, getSyncKey, normalizeCode, setSyncKey, type FamilyMember } from '@/lib/sync';
+import { connectWithWord, createBox, getFamilyMembers, getSyncKey, makeCode, normalizeCode, setSyncKey, type FamilyMember } from '@/lib/sync';
 import { decodeKey } from '@/lib/syncPlan';
 import { getSyncStatus, onSyncStatus, runSync, type SyncStatus } from '@/lib/syncRunner';
 import { Button, Field } from '@/ui/components';
@@ -24,6 +24,10 @@ export default function Family() {
   const [unclaimed, setUnclaimed] = useState<Recipe[]>([]);
   const [people, setPeople] = useState<FamilyMember[]>([]);
   const [editors, setEditors] = useState<string[]>([]);
+  const [myId, setMyId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const editQueue = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => {
     getFamilyMembers().then(setPeople).catch(() => {});
     unclaimedRecipes().then(setUnclaimed).catch(() => {});
@@ -34,11 +38,15 @@ export default function Family() {
   const toggleEditor = (id: string, on: boolean) => {
     const next = id === EVERYONE ? (on ? [EVERYONE] : []) : on ? [...editors.filter((x) => x !== EVERYONE), id] : editors.filter((x) => x !== id);
     setEditors(next);
-    setMyEditors(next).catch((e) => Alert.alert('Something went wrong', (e as Error).message));
+    // One change at a time, in order, so two quick taps can never save out of order.
+    setSaving(true);
+    const job = editQueue.current.then(() => setMyEditors(next)).catch((e) => Alert.alert('Something went wrong', (e as Error).message));
+    editQueue.current = job;
+    void job.then(() => { if (editQueue.current === job) setSaving(false); });
   };
   useEffect(() => { getSyncKey().then((k) => setJoined((k && decodeKey(k)?.code) || null)).catch(() => {}); }, []);
   useEffect(() => {
-    getMember().then((m) => { setName(m?.name ?? ''); setMine(m?.name ?? null); }).catch(() => {});
+    getMember().then((m) => { setName(m?.name ?? ''); setMine(m?.name ?? null); setMyId(m?.id ?? null); }).catch(() => {});
   }, []);
   const guard = (id: string, fn: () => Promise<void>) => async () => {
     setBusy(id);
@@ -46,7 +54,7 @@ export default function Family() {
   };
   const saveName = guard('name', async () => {
     const me = await setMemberName(name);
-    setName(me.name); setMine(me.name);
+    setName(me.name); setMine(me.name); setMyId(me.id);
     Alert.alert('Saved', `Your recipes now say "Posted by ${me.name}".`);
   });
   const send = guard('send', async () => {
@@ -73,6 +81,16 @@ export default function Family() {
     setJoined(used); setCode('');
     await runSync();
   });
+  const create = guard('create', async () => {
+    const used = await createBox(code);
+    setJoined(used); setCode(''); setCreating(false);
+    Alert.alert('Your family box is ready', `The family code is "${used}". Write it down, then share it with your family so they can join. Use "Text or email an invite" below.`);
+    await runSync();
+  });
+  const thatsMe = (p: FamilyMember) => Alert.alert(`Are you ${p.name}?`, `This phone will post as ${p.name}, the same person as on your other phone. Use this only for yourself.`, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: `Yes, I am ${p.name}`, onPress: () => void guard('adopt', async () => { const me = await adoptMember(p.id, p.name); setName(me.name); setMine(me.name); setMyId(me.id); setEditors(await getMyEditors()); })() },
+  ]);
   const leave = () => Alert.alert('Disconnect from the shared box?', 'Your recipes stay on this phone. You just stop sharing with the family until you connect again.', [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Disconnect', style: 'destructive', onPress: () => void setSyncKey(null).then(() => setJoined(null)) },
@@ -92,9 +110,23 @@ export default function Family() {
         </>
       ) : (
         <>
-          <Text style={[T.small, { marginBottom: 12 }]}>One code word for the whole family puts everyone&apos;s recipes in one place, on every phone. The first person picks the word; everyone else types the same one.</Text>
-          <Field label="Family code word" value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} placeholder="purplebarn (letters and numbers)" />
-          <Button label="Connect" icon="link-outline" onPress={join} busy={busy === 'join'} disabled={code.trim().length < 6} />
+          <Text style={[T.small, { marginBottom: 12 }]}>{creating ? 'Starting a new family box. Pick a code (8 or more letters or numbers) or let the app make one, write it down, and give it to your family.' : 'Someone in your family already started the box? Type the family code they gave you.'}</Text>
+          <Field label="Family code word" value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} placeholder={creating ? 'k7m2p-9xq4r' : 'the code your family gave you'} />
+          {creating ? (
+            <>
+              <Button label="Make me a code" icon="sparkles-outline" kind="ghost" onPress={() => setCode(makeCode())} />
+              <View style={{ height: 10 }} />
+              <Button label="Start our family box" icon="home-outline" onPress={create} busy={busy === 'create'} disabled={normalizeCode(code).length < 8} />
+              <View style={{ height: 10 }} />
+              <Button label="Back: I have a code already" kind="ghost" onPress={() => { setCreating(false); setCode(''); }} />
+            </>
+          ) : (
+            <>
+              <Button label="Join the family" icon="link-outline" onPress={join} busy={busy === 'join'} disabled={code.trim().length < 6} />
+              <View style={{ height: 10 }} />
+              <Button label="We have no code yet: start the family box" kind="ghost" onPress={() => { setCreating(true); setCode(''); }} />
+            </>
+          )}
         </>
       )}
       {joined ? (
@@ -104,11 +136,11 @@ export default function Family() {
           <Text style={[T.small, { marginBottom: 12 }]}>Everyone can see every recipe. Choose who may also change yours. Anyone else can still make their own copy. Recipes you post later follow this too.</Text>
           {!mine ? <Text style={[T.small, { marginBottom: 8 }]}>Save your name first.</Text> : (
             <>
-              <EditorRow label="Everyone in the family" on={editors.includes(EVERYONE)} onChange={(v) => toggleEditor(EVERYONE, v)} />
-              {people.filter((p) => p.name !== mine).map((p) => (
-                <EditorRow key={p.id} label={p.name} on={editors.includes(EVERYONE) || editors.includes(p.id)} disabled={editors.includes(EVERYONE)} onChange={(v) => toggleEditor(p.id, v)} />
+              <EditorRow label="Everyone in the family" on={editors.includes(EVERYONE)} disabled={saving} onChange={(v) => toggleEditor(EVERYONE, v)} />
+              {people.filter((p) => p.id !== myId).map((p) => (
+                <EditorRow key={p.id} label={p.name} on={editors.includes(EVERYONE) || editors.includes(p.id)} disabled={saving || editors.includes(EVERYONE)} onChange={(v) => toggleEditor(p.id, v)} />
               ))}
-              {!people.some((p) => p.name !== mine) ? <Text style={T.small}>Nobody else has joined yet. When they connect, they will show up here.</Text> : null}
+              {!people.some((p) => p.id !== myId) ? <Text style={T.small}>Nobody else has joined yet. When they connect, they will show up here.</Text> : null}
             </>
           )}
         </>
@@ -126,6 +158,19 @@ export default function Family() {
           ))}
           <View style={{ height: 10 }} />
           <Button label="All of these are mine" kind="ghost" onPress={() => { void claimRecipes(unclaimed.map((r) => r.id)).then(() => setUnclaimed([])).catch((e) => Alert.alert('Something went wrong', (e as Error).message)); }} />
+        </>
+      ) : null}
+      {joined && people.some((p) => p.id !== myId) ? (
+        <>
+          <View style={{ height: 28 }} />
+          <Text style={[T.h2, { marginBottom: 6 }]}>Is one of these also you?</Text>
+          <Text style={[T.small, { marginBottom: 12 }]}>If you use more than one phone, or just got a new one, tap your own name so this phone posts as the same person.</Text>
+          {people.filter((p) => p.id !== myId).map((p) => (
+            <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderBottomWidth: 1, borderBottomColor: C.decoration }}>
+              <Text style={[T.body, { flex: 1 }]}>{p.name}</Text>
+              <Button label="That's me" kind="ghost" onPress={() => thatsMe(p)} />
+            </View>
+          ))}
         </>
       ) : null}
       <View style={{ height: 28 }} />

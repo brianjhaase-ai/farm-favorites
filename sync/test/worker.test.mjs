@@ -3,7 +3,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import worker from '../worker.js';
 
 class Stmt {
   constructor(d1, sql, params) { this.d1 = d1; this.sql = sql; this.params = params; }
@@ -126,4 +125,43 @@ test('the box has a stable id', async () => {
   const a = (await call('/sync', { since: 0, recipes: [] })).body.box;
   const b = (await call('/sync', { since: 0, recipes: [] })).body.box;
   assert.ok(a && a === b);
+});
+
+test('guessing the code is stopped after a few wrong tries', async () => {
+  const { env } = await newBox();
+  const mod = await import(`../worker.js?${Math.random()}`);
+  const guess = (code) => mod.default.fetch(new Request('https://box.test/sync', { method: 'POST', body: '{}', headers: { 'x-family-code': code, 'cf-connecting-ip': '1.2.3.4' } }), env);
+  let last = 0;
+  for (let i = 0; i < 12; i++) last = (await guess('wrongword' + i)).status;
+  assert.equal(last, 429);
+  // someone else, elsewhere, is not affected
+  const ok = await mod.default.fetch(new Request('https://box.test/sync', { method: 'POST', body: '{}', headers: { 'x-family-code': 'purplebarn', 'cf-connecting-ip': '9.9.9.9' } }), env);
+  assert.equal(ok.status, 200);
+});
+
+test('a new box needs a code of at least 8 characters, and only the create action may set it', async () => {
+  const mod = await import(`../worker.js?${Math.random()}`);
+  const env = { DB: new FakeD1() };
+  const go = (code, init) => mod.default.fetch(new Request('https://box.test/sync', { method: 'POST', body: '{}', headers: { 'x-family-code': code, ...(init ? { 'x-family-init': '1' } : {}) } }), env).then((r) => r.status);
+  assert.equal(await go('abcdefgh', false), 401); // joining an empty box does not claim it
+  assert.equal(await go('short6', true), 401);
+  assert.equal(await go('longenough', true), 200);
+  assert.equal(await go('longenough', false), 200);
+});
+
+test('old unreferenced pictures are cleaned up, referenced ones kept', async () => {
+  const { env, call } = await newBox();
+  await call('/photo/keep.jpg', 'QUJD', { method: 'PUT' });
+  await call('/photo/drop.jpg', 'QUJD', { method: 'PUT' });
+  await call('/sync', { since: 0, recipes: [rec('a', 1000, { photos: ['keep.jpg'] })] });
+  env.DB.db.exec('UPDATE photos SET at = 1');
+  const real = Math.random; Math.random = () => 0;
+  try { await call('/sync', { since: 0, recipes: [] }); } finally { Math.random = real; }
+  assert.equal((await call('/photo/keep.jpg', undefined, { method: 'GET' })).status, 200);
+  assert.equal((await call('/photo/drop.jpg', undefined, { method: 'GET' })).status, 404);
+});
+
+test('the box tells phones the oldest app version it likes', async () => {
+  const { call } = await newBox();
+  assert.match((await call('/sync', { since: 0, recipes: [] })).body.minApp, /^\d+\.\d+\.\d+$/);
 });

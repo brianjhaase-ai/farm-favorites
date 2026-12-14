@@ -1,6 +1,6 @@
 import { notifyLocalEdit } from './changes';
 import { SEED_RECIPES } from '../data/seedRecipes';
-import { cleanName, copyOf, isSeedId, stampMine, type MergePlan, type Member } from './family';
+import { cleanName, copyOf, guardPerms, isSeedId, stampMine, type MergePlan, type Member } from './family';
 import { pendingSeeds, repairSeed } from './seed';
 import { keepPhoto, photoUri } from './photos';
 import { getStore } from './store';
@@ -56,7 +56,7 @@ async function loadSeeds(db: Store) {
   const todo = pendingSeeds(SEED_RECIPES, loaded);
   if (!todo.length) return;
   for (const s of todo) {
-    const recipe: Recipe = { favorite: false, photos: [], variations: [], tags: [], authorId: '', authorName: '', private: false, copiedFrom: '', editors: [], ...s.recipe, id: s.id, createdAt: SEED_EPOCH, updatedAt: SEED_EPOCH };
+    const recipe: Recipe = { favorite: false, photos: [], variations: [], tags: [], authorId: '', authorName: '', private: false, copiedFrom: '', editors: [], permsAt: 0, ...s.recipe, id: s.id, createdAt: SEED_EPOCH, updatedAt: SEED_EPOCH };
     await db.addIfMissing({ id: recipe.id, json: JSON.stringify(recipe), updatedAt: SEED_EPOCH });
     loaded.push(s.id);
   }
@@ -92,8 +92,10 @@ const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slic
 
 function parseRow(json: string): Recipe | null {
   try {
-    const p = RecipeSchema.safeParse(JSON.parse(json));
-    return p.success ? p.data : null;
+    const raw = JSON.parse(json) as Record<string, unknown>;
+    const p = RecipeSchema.safeParse(raw);
+    // Fields a newer app version added are kept (under the ones we know), so an older app never wipes them.
+    return p.success ? ({ ...raw, ...p.data } as Recipe) : null;
   } catch {
     return null;
   }
@@ -119,19 +121,22 @@ export async function getRecipe(id: string): Promise<Recipe | null> {
 /** Create (no id) or update a recipe. Returns the saved card. New and edited recipes get the family name stamped on them. */
 export async function saveRecipe(draft: RecipeDraft & { id?: string; favorite?: boolean; createdAt?: number; updatedAt?: number }, opts: { keepUpdatedAt?: boolean } = {}): Promise<Recipe> {
   const now = Date.now();
-  const updatedAt = opts.keepUpdatedAt && draft.updatedAt ? draft.updatedAt : now;
   const isNew = !draft.id;
   const id = draft.id ?? newId();
-  let recipe: Recipe = { favorite: false, photos: [], variations: [], tags: [], authorId: '', authorName: '', private: false, copiedFrom: '', editors: [], ...draft, id, createdAt: draft.createdAt ?? now, updatedAt };
+  const stored = isNew ? null : await getRecipe(id);
+  // Always later than what is stored, even if this phone's clock is behind the edit it replaces.
+  const updatedAt = opts.keepUpdatedAt && draft.updatedAt ? draft.updatedAt : Math.max(now, (stored?.updatedAt ?? 0) + 1);
+  let recipe: Recipe = { favorite: false, photos: [], variations: [], tags: [], authorId: '', authorName: '', private: false, copiedFrom: '', editors: [], permsAt: 0, ...draft, id, createdAt: draft.createdAt ?? now, updatedAt };
+  if (!opts.keepUpdatedAt) recipe = guardPerms(recipe, stored, await getMember(), now);
   const here = !recipe.authorId && !isSeedId(id) && !opts.keepUpdatedAt ? (isNew || (await readIds('created_here')).includes(id)) : false;
   if (here) {
     const me = await getMember();
-    if (me) recipe = { ...recipe, authorId: me.id, authorName: me.name, editors: recipe.editors.length ? recipe.editors : await getMyEditors() };
+    if (me) recipe = { ...recipe, authorId: me.id, authorName: me.name, editors: recipe.editors.length ? recipe.editors : await getMyEditors(), permsAt: now };
   }
   const db = await getDb();
   await db.putRecipe({ id: recipe.id, json: JSON.stringify(recipe), updatedAt });
   if (isNew && !isSeedId(id) && !recipe.authorId) await setMeta('created_here', JSON.stringify([...new Set([...(await readIds('created_here')), id])].slice(-3000)));
-  if (!opts.keepUpdatedAt) notifyLocalEdit();
+  if (!opts.keepUpdatedAt) { await markDirty([id]); notifyLocalEdit(); }
   return recipe;
 }
 
@@ -143,7 +148,8 @@ export async function deleteRecipe(id: string): Promise<void> {
   if (!ids.includes(id)) await setMeta('deleted_ids', JSON.stringify([...ids, id].slice(-500)));
   const del = await getDeletes();
   del[id] = Date.now();
-  await setMeta('sync_deletes', JSON.stringify(Object.fromEntries(Object.entries(del).sort((a, b) => b[1] - a[1]).slice(0, 500))));
+  await setMeta('sync_deletes', JSON.stringify(Object.fromEntries(Object.entries(del).sort((a, b) => b[1] - a[1]).slice(0, 2000))));
+  await markDirty([id]);
   notifyLocalEdit();
 }
 
@@ -159,11 +165,52 @@ export async function getDeletes(): Promise<Record<string, number>> {
 }
 
 /** Apply what the shared box sent: add or replace some recipes, drop others. Does not count as a local edit. */
-export async function applySynced(upsert: Recipe[], remove: string[]): Promise<void> {
+export async function applySynced(upsert: Recipe[], remove: string[], expected?: Record<string, number>): Promise<{ skipped: number }> {
   const db = await getDb();
-  if (upsert.length) await db.putMany(upsert.map((r) => ({ id: r.id, json: JSON.stringify(r), updatedAt: r.updatedAt })));
-  for (const id of remove) await db.deleteRecipe(id);
+  let skipped = 0;
+  // A recipe edited on this phone while the sync was running is left alone; its edit is still waiting to be sent.
+  const stillSame = async (id: string) => {
+    if (!expected || !(id in expected)) return true;
+    const row = await db.getRecipe(id);
+    const cur = row ? parseRow(row) : null;
+    const ok = (cur?.updatedAt ?? 0) === expected[id];
+    if (!ok) skipped++;
+    return ok;
+  };
+  const keep: Recipe[] = [];
+  for (const r of upsert) if (await stillSame(r.id)) keep.push(r);
+  if (keep.length) await db.putMany(keep.map((r) => ({ id: r.id, json: JSON.stringify(r), updatedAt: r.updatedAt })));
+  for (const id of remove) if (await stillSame(id)) await db.deleteRecipe(id);
+  return { skipped };
 }
+
+let dirtyLock: Promise<unknown> = Promise.resolve();
+const locked = <T>(f: () => Promise<T>): Promise<T> => { const next = dirtyLock.then(f, f); dirtyLock = next.catch(() => {}); return next; };
+
+/** Recipes (and deletions) this phone changed that the family box has not confirmed yet. Null on a phone upgraded from before this was tracked. */
+export async function getDirty(): Promise<Set<string> | null> {
+  const raw = await getMeta('sync_dirty');
+  if (raw === null || raw === '') return null;
+  return new Set(await readIds('sync_dirty'));
+}
+export const markDirty = (ids: string[]) => locked(async () => {
+  const cur = await getDirty();
+  if (cur === null) return; // not tracking yet: the first sync after joining (or upgrading) works out what is newer than the last one
+  for (const id of ids) cur.add(id);
+  await setMeta('sync_dirty', JSON.stringify([...cur]));
+});
+/** Forget what the box has confirmed, unless it was changed again since (then it stays for the next round). */
+export const clearDirty = (sent: Record<string, number>) => locked(async () => {
+  const cur = await getDirty();
+  if (!cur) return;
+  const dels = await getDeletes();
+  for (const [id, at] of Object.entries(sent)) {
+    const now = (await getRecipe(id))?.updatedAt ?? dels[id] ?? 0;
+    if (now <= at) cur.delete(id);
+  }
+  await setMeta('sync_dirty', JSON.stringify([...cur]));
+});
+export const setDirty = (ids: string[]) => locked(() => setMeta('sync_dirty', JSON.stringify(ids)));
 
 export async function getDeletedIds(): Promise<string[]> {
   try {
@@ -184,6 +231,7 @@ export async function setFavorite(id: string, favorite: boolean): Promise<void> 
 export async function applyPlan(plan: MergePlan): Promise<void> {
   const db = await getDb();
   await db.putMany([...plan.add, ...plan.update].map((r) => ({ id: r.id, json: JSON.stringify(r), updatedAt: r.updatedAt })));
+  await markDirty([...plan.add, ...plan.update].map((r) => r.id));
 }
 
 /** Make my own editable copy of a family recipe, with its own copies of the photos. */
@@ -214,10 +262,43 @@ export async function setMemberName(raw: string): Promise<Member> {
   if (changed.length) {
     // Counts as a change (new edit time) so the shared box carries the name to the rest of the family.
     const now = Date.now();
-    await applyPlan({ add: [], update: changed.map((r) => ({ ...r, updatedAt: Math.max(now, r.updatedAt + 1) })), unchanged: 0, skippedDeleted: 0, skippedMine: 0 });
+    await applyPlan({ add: [], update: changed.map((r) => ({ ...r, updatedAt: Math.max(now, r.updatedAt + 1), permsAt: Math.max(now, r.permsAt + 1) })), unchanged: 0, skippedDeleted: 0, skippedMine: 0 });
     notifyLocalEdit();
   }
   return me;
+}
+
+/** "This is also me": use an existing family member's identity on this phone (for someone with two phones, or a new phone after a restore). */
+export async function adoptMember(id: string, rawName: string): Promise<Member> {
+  const name = cleanName(rawName);
+  if (!id || !name) throw new Error('Pick who you are.');
+  const old = await getMeta('member_id');
+  await setMeta('member_id', id);
+  await setMeta('member_name', name);
+  const me = { id, name };
+  const here = new Set(await readIds('created_here'));
+  const mineNow = (await listRecipes()).filter((r) => (old && r.authorId === old && old !== id) || (r.authorId === id && r.authorName !== name) || (!r.authorId && here.has(r.id) && !isSeedId(r.id)));
+  if (mineNow.length) {
+    const now = Date.now();
+    await applyPlan({ add: [], update: mineNow.map((r) => ({ ...r, authorId: id, authorName: name, updatedAt: Math.max(now, r.updatedAt + 1), permsAt: Math.max(now, r.permsAt + 1) })), unchanged: 0, skippedDeleted: 0, skippedMine: 0 });
+    notifyLocalEdit();
+  }
+  return me;
+}
+
+/** What a backup should remember about who I am. */
+export async function getIdentity(): Promise<{ member?: Member; defaultEditors?: string[] }> {
+  const me = await getMember();
+  return me ? { member: me, defaultEditors: await getMyEditors() } : {};
+}
+
+/** Restoring a backup on a phone with no name yet brings the name back too. Returns true if it did. */
+export async function restoreIdentity(i: { member?: Member; defaultEditors?: string[] }): Promise<boolean> {
+  if (!i.member || (await getMember())) return false;
+  await setMeta('member_id', i.member.id);
+  await setMeta('member_name', i.member.name);
+  if (i.defaultEditors) await setMeta('default_editors', JSON.stringify(i.defaultEditors));
+  return true;
 }
 
 /** Words the owner told the spell checker are fine (names, family spellings). */

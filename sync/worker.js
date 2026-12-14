@@ -4,14 +4,19 @@
 
 const CORS = {
   'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'content-type, x-family-code, x-family-init',
+  'access-control-allow-headers': 'content-type, x-family-code, x-family-init, x-app-version',
   'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
 };
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...CORS } });
 
+const now0 = () => Date.now();
 const PAGE = 200;
 const MAX_RECIPE_CHARS = 400000;
 const MAX_PHOTO_CHARS = 2_000_000;
+const MIN_APP = '1.5.0'; // phones older than this still work, but are told to update (their saves can overwrite newer fields)
+const MAX_FAILS = 10; // wrong codes allowed per address in the window below
+const FAIL_WINDOW_MS = 15 * 60 * 1000;
+const MAX_PHOTOS = 6000;
 const CLOCK_SLACK_MS = 5 * 60 * 1000; // a phone's clock may run this far ahead of the box before its edit time is pulled back
 
 const SCHEMA = [
@@ -20,6 +25,7 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS recipes_seq ON recipes (seq)',
   'CREATE TABLE IF NOT EXISTS members (id TEXT PRIMARY KEY, name TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS photos (name TEXT PRIMARY KEY, data TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS fails (ip TEXT NOT NULL, at INTEGER NOT NULL)',
   "INSERT OR IGNORE INTO meta (k, v) VALUES ('seq', '0')",
   "INSERT OR IGNORE INTO meta (k, v) VALUES ('box', lower(hex(randomblob(12))))",
 ];
@@ -29,6 +35,12 @@ let schemaReady = null;
 function ensureSchema(db) {
   schemaReady ??= (async () => {
     await db.batch(SCHEMA.map((s) => db.prepare(s)));
+    // One-time: remember when each picture arrived, so the clean-up never removes one whose recipe is still on its way.
+    const at = await db.prepare("SELECT v FROM meta WHERE k = 'photos_at_v1'").first();
+    if (!at) {
+      try { await db.prepare('ALTER TABLE photos ADD COLUMN at INTEGER NOT NULL DEFAULT 0').run(); } catch { /* already there */ }
+      await db.batch([db.prepare('UPDATE photos SET at = ?').bind(Date.now()), db.prepare("INSERT OR IGNORE INTO meta (k, v) VALUES ('photos_at_v1', '1')")]);
+    }
     // One-time repair: older versions gave every row of one push the same seq, which let a new phone skip rows.
     // Give every row its own seq, above everything a phone has seen, so each phone pulls once more (copies it already has are ignored).
     const done = await db.prepare("SELECT v FROM meta WHERE k = 'reseq_v1'").first();
@@ -51,17 +63,27 @@ const same = (a, b) => a.length === b.length && [...a].reduce((x, c, i) => x | (
 
 async function authorize(request, db) {
   const code = (request.headers.get('x-family-code') || '').trim();
-  if (code.length < 6) return 'The family code must be at least 6 characters.';
+  const init = request.headers.get('x-family-init') === '1';
+  if (code.length < 6) return { error: 'The family code must be at least 6 characters.', status: 401 };
   await ensureSchema(db);
+  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+  const now = Date.now();
+  const recent = Number((await db.prepare('SELECT COUNT(*) AS n FROM fails WHERE ip = ? AND at > ?').bind(ip, now - FAIL_WINDOW_MS).first()).n);
+  if (recent >= MAX_FAILS) return { error: 'Too many wrong codes. Wait a few minutes and try again.', status: 429 };
+  const wrong = async () => {
+    await db.batch([db.prepare('INSERT INTO fails (ip, at) VALUES (?, ?)').bind(ip, now), db.prepare('DELETE FROM fails WHERE at < ?').bind(now - FAIL_WINDOW_MS)]);
+    return { error: 'Wrong family code.', status: 401 };
+  };
   const hash = await sha256(code);
   const row = await db.prepare("SELECT v FROM meta WHERE k = 'code'").first();
   if (!row) {
-    if (request.headers.get('x-family-init') !== '1') return 'This shared box has no family code yet. Set it up from the first phone.';
+    if (!init) return { error: 'This shared box has no family code yet. Set it up from the first phone.', status: 401 };
+    if (code.length < 8) return { error: 'A new family code needs at least 8 letters or numbers.', status: 401 };
     await db.prepare("INSERT OR IGNORE INTO meta (k, v) VALUES ('code', ?)").bind(hash).run();
     const again = await db.prepare("SELECT v FROM meta WHERE k = 'code'").first();
-    return again && same(again.v, hash) ? null : 'Wrong family code.';
+    return again && same(again.v, hash) ? null : await wrong();
   }
-  return same(row.v, hash) ? null : 'Wrong family code.';
+  return same(row.v, hash) ? null : await wrong();
 }
 
 export default {
@@ -72,7 +94,7 @@ export default {
     const db = env.DB;
     try {
       const bad = await authorize(request, db);
-      if (bad) return json({ error: bad }, 401);
+      if (bad) return json({ error: bad.error }, bad.status);
 
       if (url.pathname === '/sync' && request.method === 'POST') {
         const body = await request.json();
@@ -123,8 +145,13 @@ export default {
           accepted,
           stale,
           rejected,
+          minApp: MIN_APP,
         };
         if (!more) out.total = Number((await db.prepare('SELECT COUNT(*) AS n FROM recipes WHERE deleted = 0').first()).n);
+        // Now and then, drop pictures no recipe (not even a deleted one's kept text) mentions, once they are a day old.
+        if (!more && Math.random() < 0.02) {
+          await db.prepare("DELETE FROM photos WHERE at < ? AND name NOT IN (SELECT j.value FROM recipes r, json_each(r.json, '$.photos') j)").bind(now - 86_400_000).run();
+        }
         return json(out);
       }
 
@@ -144,7 +171,9 @@ export default {
       if (m && request.method === 'PUT') {
         const text = await request.text(); // base64 of the picture
         if (text.length > MAX_PHOTO_CHARS) return json({ error: 'Photo too big.' }, 413);
-        await db.prepare('INSERT OR IGNORE INTO photos (name, data) VALUES (?, ?)').bind(m[1], text).run();
+        const count = Number((await db.prepare('SELECT COUNT(*) AS n FROM photos').first()).n);
+        if (count >= MAX_PHOTOS) return json({ error: 'Photo too big: the box is full of pictures.' }, 413);
+        await db.prepare('INSERT OR IGNORE INTO photos (name, data, at) VALUES (?, ?, ?)').bind(m[1], text, now0()).run();
         return json({ ok: true });
       }
       if (m && request.method === 'GET') {

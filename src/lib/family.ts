@@ -75,9 +75,9 @@ export function planMerge(local: Recipe[], incoming: Recipe[], mode: 'restore' |
   return plan;
 }
 
-/** A personal copy of someone else's recipe. */
+/** A personal copy of someone else's recipe. It starts private (on this phone only); share it from the editor if you want. */
 export function copyOf(r: Recipe, me: Member, newId: string, now: number): Recipe {
-  return { ...r, id: newId, authorId: me.id, authorName: me.name, copiedFrom: r.id, favorite: false, private: false, editors: [], createdAt: now, updatedAt: now };
+  return { ...r, id: newId, authorId: me.id, authorName: me.name, copiedFrom: r.id, favorite: false, private: true, editors: [], permsAt: 0, createdAt: now, updatedAt: now };
 }
 
 /** A short file name for a pack: farm-favorites-from-sue-2026-12-13.zip */
@@ -88,3 +88,27 @@ export function packFileName(name: string, day: string, ext = 'zip'): string {
 
 /** Trim a name the way the editor wants it. */
 export const cleanName = (n: string) => n.replace(/\s+/g, ' ').trim().slice(0, 30);
+
+/** The fields only the poster may change: who owns it, who may edit it, whether it is private. */
+export const PERM_FIELDS = ['authorId', 'authorName', 'editors', 'private', 'permsAt'] as const;
+export const permsOf = (r: Recipe) => ({ authorId: r.authorId, authorName: r.authorName, editors: r.editors, private: r.private, permsAt: r.permsAt });
+export const samePerms = (a: Recipe, b: Recipe) => a.authorId === b.authorId && a.authorName === b.authorName && a.private === b.private && a.editors.length === b.editors.length && a.editors.every((x) => b.editors.includes(x));
+
+/**
+ * What a save may change. Only the poster (or a recipe nobody owns) can change the permission fields;
+ * anyone else's save keeps the stored ones. When the poster changes them, the change is dated so it beats older settings everywhere.
+ */
+export function guardPerms(next: Recipe, stored: Recipe | null, me: Member | null, now: number): Recipe {
+  if (!stored) return next;
+  const mine = !stored.authorId || stored.authorId === me?.id;
+  if (!mine) return { ...next, ...permsOf(stored) };
+  return samePerms(next, stored) ? { ...next, permsAt: stored.permsAt } : { ...next, permsAt: Math.max(now, stored.permsAt + 1) };
+}
+
+/** When two copies of a recipe meet, the text of the newer edit wins, but the permission fields come from whichever side set them last. */
+export function mergePerms(incoming: Recipe, cur: Recipe | undefined): Recipe {
+  return cur && cur.permsAt > incoming.permsAt ? { ...incoming, ...permsOf(cur) } : incoming;
+}
+
+/** Two recipes say the same thing (ignoring edit times and hearts). */
+export const sameContent = (a: Recipe, b: Recipe) => JSON.stringify({ ...a, updatedAt: 0, favorite: false, createdAt: 0 }) === JSON.stringify({ ...b, updatedAt: 0, favorite: false, createdAt: 0 });

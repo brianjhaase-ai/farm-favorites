@@ -1,10 +1,10 @@
-import { authorsOf, canEdit, copyOf, isMine, packFileName, packRecipes, planMerge, stampMine, type Member } from '../family';
+import { authorsOf, canEdit, copyOf, guardPerms, mergePerms, isMine, packFileName, packRecipes, planMerge, stampMine, type Member } from '../family';
 import type { Recipe } from '../types';
 
 const me: Member = { id: 'me1', name: 'Sue' };
 const rec = (over: Partial<Recipe> = {}): Recipe => ({
   id: 'r1', title: 'Muffins', description: '', category: '', tags: [], servings: '', prepTime: '', cookTime: '', ingredients: [], steps: [], variations: [], notes: '', source: '', photos: [],
-  favorite: false, authorId: '', authorName: '', private: false, copiedFrom: '', editors: [], createdAt: 10, updatedAt: 10, ...over,
+  favorite: false, authorId: '', authorName: '', private: false, copiedFrom: '', editors: [], permsAt: 0, createdAt: 10, updatedAt: 10, ...over,
 });
 
 describe('who posted what', () => {
@@ -95,5 +95,27 @@ describe('merging a family pack', () => {
     const second = planMerge(first.add, incoming, 'pack', { me });
     expect(second.add).toEqual([]);
     expect(second.update).toEqual([]);
+  });
+});
+
+describe('permissions belong to the poster', () => {
+  const me = { id: 'me', name: 'Me' };
+  const stored = rec({ authorId: 'sue', authorName: 'Sue', editors: ['me'], private: false });
+  test('an editor saving cannot change who owns or may edit the recipe', () => {
+    const out = guardPerms({ ...stored, title: 'x', authorId: 'me', editors: ['*'], private: true }, stored, me, 99);
+    expect(out.authorId).toBe('sue');
+    expect(out.editors).toEqual(['me']);
+    expect(out.private).toBe(false);
+  });
+  test('the poster changing them dates the change', () => {
+    const out = guardPerms({ ...stored, editors: ['*'] }, stored, { id: 'sue', name: 'Sue' }, 99);
+    expect(out.permsAt).toBe(99);
+    expect(guardPerms({ ...stored, title: 'only text' }, stored, { id: 'sue', name: 'Sue' }, 99).permsAt).toBe(stored.permsAt);
+  });
+  test('the newest permission setting wins whatever the text says', () => {
+    expect(mergePerms(rec({ editors: ['*'], permsAt: 1 }), rec({ editors: [], permsAt: 5 })).editors).toEqual([]);
+  });
+  test('my copy of a family recipe starts private', () => {
+    expect(copyOf(rec({ id: 'o' }), me, 'n', 1).private).toBe(true);
   });
 });

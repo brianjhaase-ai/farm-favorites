@@ -33,7 +33,7 @@ export async function callClaude(c: ClaudeCall, fetchFn: typeof fetch = fetch): 
   let lastStatus = 0;
   for (let attempt = 0; attempt < 2; attempt++) {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), c.timeoutMs ?? 90_000);
+    const timer = setTimeout(() => ctl.abort(), c.timeoutMs ?? 120_000);
     try {
       const res = await fetchFn('https://api.anthropic.com/v1/messages', {
         method: 'POST',
@@ -55,7 +55,8 @@ export async function callClaude(c: ClaudeCall, fetchFn: typeof fetch = fetch): 
     } catch (e) {
       const known = (e as Error).message;
       if (lastStatus && known === failureMessage(lastStatus, c.what)) throw e;
-      if (attempt === 1) throw new Error(ctl.signal.aborted ? 'That took too long. Check your internet connection and try again.' : 'Could not reach Claude. Check your internet connection and try again.');
+      // A request that timed out is not tried again: the answer may still be on its way and we would pay twice.
+      if (attempt === 1 || ctl.signal.aborted) throw new Error(ctl.signal.aborted ? 'That took too long. Check your internet connection and try again.' : 'Could not reach Claude. Check your internet connection and try again.');
     } finally {
       clearTimeout(timer);
     }
