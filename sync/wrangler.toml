@@ -6,3 +6,6 @@ compatibility_date = "2026-01-01"
 binding = "DB"
 database_name = "family-favorites"
 database_id = "64791202-4f0d-4c9b-aef0-7d3cce2b832a"
+
+[observability]
+enabled = true

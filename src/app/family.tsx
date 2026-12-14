@@ -1,28 +1,33 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, Switch, View } from 'react-native';
-import { getMember, getMyEditors, listRecipes, setMemberName, setMyEditors } from '@/lib/db';
+import { claimRecipes, getMember, getMeta, getMyEditors, listRecipes, setMemberName, setMyEditors, unclaimedRecipes } from '@/lib/db';
+import type { Recipe } from '@/lib/types';
 import { EVERYONE } from '@/lib/family';
 import { describeImport, importPack, sendPack } from '@/lib/familyIo';
 import { inviteFamily } from '@/lib/shareIo';
-import { BOX_URL, connect, getFamilyMembers, getSyncKey, setSyncKey, type FamilyMember } from '@/lib/sync';
-import { decodeKey, encodeKey } from '@/lib/syncPlan';
+import { connectWithWord, getFamilyMembers, getSyncKey, normalizeCode, setSyncKey, type FamilyMember } from '@/lib/sync';
+import { decodeKey } from '@/lib/syncPlan';
 import { getSyncStatus, onSyncStatus, runSync, type SyncStatus } from '@/lib/syncRunner';
 import { Button, Field } from '@/ui/components';
 import { Text } from '@/ui/Text';
 import { S, useTheme } from '@/ui/theme';
 
 export default function Family() {
-  const { T } = useTheme();
+  const { C, T } = useTheme();
   const [busy, setBusy] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [mine, setMine] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [joined, setJoined] = useState<string | null>(null); // the family code word, once connected
   const [status, setStatus] = useState<SyncStatus>(getSyncStatus());
+  const [lastSync, setLastSync] = useState<number | null>(null);
+  const [unclaimed, setUnclaimed] = useState<Recipe[]>([]);
   const [people, setPeople] = useState<FamilyMember[]>([]);
   const [editors, setEditors] = useState<string[]>([]);
   useEffect(() => {
     getFamilyMembers().then(setPeople).catch(() => {});
+    unclaimedRecipes().then(setUnclaimed).catch(() => {});
+    getMeta('sync_last').then((v) => setLastSync(v ? Number(v) : null)).catch(() => {});
     getMyEditors().then(setEditors).catch(() => {});
   }, [status.state]);
   useEffect(() => onSyncStatus(setStatus), []);
@@ -63,10 +68,9 @@ export default function Family() {
 
   const invite = guard('invite', () => inviteFamily(mine, joined));
   const join = guard('join', async () => {
-    const word = code.trim();
-    if (word.length < 6) { Alert.alert('Pick a longer code word', 'Use at least 6 letters or numbers, like "purplebarn". Everyone in the family types the same word.'); return; }
-    await connect(encodeKey(BOX_URL, word), true);
-    setJoined(word); setCode('');
+    if (normalizeCode(code).length < 6 && code.trim().length < 6) { Alert.alert('Pick a longer code word', 'Use at least 6 letters or numbers, like "purplebarn". Everyone in the family types the same word.'); return; }
+    const used = await connectWithWord(code);
+    setJoined(used); setCode('');
     await runSync();
   });
   const leave = () => Alert.alert('Disconnect from the shared box?', 'Your recipes stay on this phone. You just stop sharing with the family until you connect again.', [
@@ -80,6 +84,7 @@ export default function Family() {
       {joined ? (
         <>
           <Text style={[T.small, { marginBottom: 12 }]}>Connected. Everyone&apos;s recipes show up here, and yours show up on their phones. Family code word: {joined}</Text>
+          {lastSync ? <Text style={[T.small, { marginBottom: 6 }]}>Last synced {new Date(lastSync).toLocaleString()}.</Text> : null}
           {status.message ? <Text style={[T.small, { marginBottom: 10 }]} accessibilityLiveRegion="polite">{status.message}</Text> : null}
           <Button label="Sync now" icon="sync-outline" onPress={() => void runSync()} busy={status.state === 'syncing'} />
           <View style={{ height: 10 }} />
@@ -88,7 +93,7 @@ export default function Family() {
       ) : (
         <>
           <Text style={[T.small, { marginBottom: 12 }]}>One code word for the whole family puts everyone&apos;s recipes in one place, on every phone. The first person picks the word; everyone else types the same one.</Text>
-          <Field label="Family code word" value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} placeholder="purplebarn" />
+          <Field label="Family code word" value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} placeholder="purplebarn (letters and numbers)" />
           <Button label="Connect" icon="link-outline" onPress={join} busy={busy === 'join'} disabled={code.trim().length < 6} />
         </>
       )}
@@ -106,6 +111,21 @@ export default function Family() {
               {!people.some((p) => p.name !== mine) ? <Text style={T.small}>Nobody else has joined yet. When they connect, they will show up here.</Text> : null}
             </>
           )}
+        </>
+      ) : null}
+      {joined && mine && unclaimed.length ? (
+        <>
+          <View style={{ height: 28 }} />
+          <Text style={[T.h2, { marginBottom: 6 }]}>Which of these did you post?</Text>
+          <Text style={[T.small, { marginBottom: 12 }]}>These recipes have no name on them. Tap the ones you posted and they will say &quot;Posted by {mine}&quot; for the whole family.</Text>
+          {unclaimed.map((r) => (
+            <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderBottomWidth: 1, borderBottomColor: C.decoration }}>
+              <Text style={[T.body, { flex: 1 }]} numberOfLines={2}>{r.title}</Text>
+              <Button label="Mine" kind="ghost" onPress={() => { void claimRecipes([r.id]).then(() => setUnclaimed((u) => u.filter((x) => x.id !== r.id))).catch((e) => Alert.alert('Something went wrong', (e as Error).message)); }} />
+            </View>
+          ))}
+          <View style={{ height: 10 }} />
+          <Button label="All of these are mine" kind="ghost" onPress={() => { void claimRecipes(unclaimed.map((r) => r.id)).then(() => setUnclaimed([])).catch((e) => Alert.alert('Something went wrong', (e as Error).message)); }} />
         </>
       ) : null}
       <View style={{ height: 28 }} />

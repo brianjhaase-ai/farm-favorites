@@ -14,6 +14,7 @@ function getDb(): Promise<Store> {
   ready ??= (async () => {
     const st = await getStore();
     await loadSeeds(st);
+    await migrateOrigins(st);
     return st;
   })().catch((e) => {
     ready = null; // let the next call try again instead of failing until the app restarts
@@ -42,15 +43,49 @@ async function loadSeeds(db: Store) {
     }
     await db.setMeta('seed_repair_v1', '1');
   }
+  // Starter recipes carry a fixed, very old edit time, so any real edit or delete on any phone beats them,
+  // whenever that phone was installed. Untouched ones on existing phones are moved to it once.
+  if (!(await db.getMeta('seed_epoch_v1'))) {
+    for (const seed of SEED_RECIPES) {
+      const existing = await db.getRecipe(seed.id);
+      const cur = existing ? parseRow(existing) : null;
+      if (cur && cur.createdAt === cur.updatedAt) await db.putRecipe({ id: cur.id, json: JSON.stringify({ ...cur, createdAt: SEED_EPOCH, updatedAt: SEED_EPOCH }), updatedAt: SEED_EPOCH });
+    }
+    await db.setMeta('seed_epoch_v1', '1');
+  }
   const todo = pendingSeeds(SEED_RECIPES, loaded);
   if (!todo.length) return;
-  const now = Date.now();
   for (const s of todo) {
-    const recipe: Recipe = { favorite: false, photos: [], variations: [], tags: [], authorId: '', authorName: '', private: false, copiedFrom: '', editors: [], ...s.recipe, id: s.id, createdAt: now, updatedAt: now };
-    await db.addIfMissing({ id: recipe.id, json: JSON.stringify(recipe), updatedAt: now });
+    const recipe: Recipe = { favorite: false, photos: [], variations: [], tags: [], authorId: '', authorName: '', private: false, copiedFrom: '', editors: [], ...s.recipe, id: s.id, createdAt: SEED_EPOCH, updatedAt: SEED_EPOCH };
+    await db.addIfMissing({ id: recipe.id, json: JSON.stringify(recipe), updatedAt: SEED_EPOCH });
     loaded.push(s.id);
   }
   await db.setMeta('seeded_ids', JSON.stringify(loaded));
+}
+
+const SEED_EPOCH = 1;
+
+/**
+ * Remember which unattributed recipes were made on THIS phone, so saving a name only ever claims those.
+ * On a phone that has never joined the shared box, every unattributed recipe is its own. On a phone that already has,
+ * we cannot tell, so those are left for the person to claim by hand (Family screen).
+ */
+async function migrateOrigins(db: Store) {
+  if (await db.getMeta('origin_v1')) return;
+  const joined = !!(await db.getMeta('sync_key'));
+  const ids: string[] = [];
+  if (!joined) for (const j of await db.allRecipes()) { const r = parseRow(j); if (r && !r.authorId && !isSeedId(r.id)) ids.push(r.id); }
+  await db.setMeta('created_here', JSON.stringify(ids));
+  await db.setMeta('origin_v1', '1');
+}
+
+async function readIds(key: string): Promise<string[]> {
+  try {
+    const v = JSON.parse((await getMeta(key)) ?? '[]') as unknown;
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
 }
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -85,14 +120,17 @@ export async function getRecipe(id: string): Promise<Recipe | null> {
 export async function saveRecipe(draft: RecipeDraft & { id?: string; favorite?: boolean; createdAt?: number; updatedAt?: number }, opts: { keepUpdatedAt?: boolean } = {}): Promise<Recipe> {
   const now = Date.now();
   const updatedAt = opts.keepUpdatedAt && draft.updatedAt ? draft.updatedAt : now;
+  const isNew = !draft.id;
   const id = draft.id ?? newId();
   let recipe: Recipe = { favorite: false, photos: [], variations: [], tags: [], authorId: '', authorName: '', private: false, copiedFrom: '', editors: [], ...draft, id, createdAt: draft.createdAt ?? now, updatedAt };
-  if (!opts.keepUpdatedAt && !recipe.authorId && !isSeedId(id)) {
+  const here = !recipe.authorId && !isSeedId(id) && !opts.keepUpdatedAt ? (isNew || (await readIds('created_here')).includes(id)) : false;
+  if (here) {
     const me = await getMember();
     if (me) recipe = { ...recipe, authorId: me.id, authorName: me.name, editors: recipe.editors.length ? recipe.editors : await getMyEditors() };
   }
   const db = await getDb();
   await db.putRecipe({ id: recipe.id, json: JSON.stringify(recipe), updatedAt });
+  if (isNew && !isSeedId(id) && !recipe.authorId) await setMeta('created_here', JSON.stringify([...new Set([...(await readIds('created_here')), id])].slice(-3000)));
   if (!opts.keepUpdatedAt) notifyLocalEdit();
   return recipe;
 }
@@ -171,7 +209,8 @@ export async function setMemberName(raw: string): Promise<Member> {
   await setMeta('member_id', id);
   await setMeta('member_name', name);
   const me = { id, name };
-  const changed = stampMine(await listRecipes(), me);
+  const here = new Set(await readIds('created_here'));
+  const changed = stampMine((await listRecipes()).filter((r) => r.authorId || here.has(r.id)), me);
   if (changed.length) {
     // Counts as a change (new edit time) so the shared box carries the name to the rest of the family.
     const now = Date.now();
@@ -239,4 +278,38 @@ export async function setMyEditors(ids: string[]): Promise<number> {
     n++;
   }
   return n;
+}
+
+/** Recipes with no name on them that did not clearly start on this phone: the person is asked which ones are theirs. */
+export async function unclaimedRecipes(): Promise<Recipe[]> {
+  const here = new Set(await readIds('created_here'));
+  return (await listRecipes()).filter((r) => !r.authorId && !isSeedId(r.id) && !here.has(r.id));
+}
+
+/** Put my name on the chosen recipes. Counts as an edit so the family sees it. */
+export async function claimRecipes(ids: string[]): Promise<number> {
+  const me = await getMember();
+  if (!me) throw new Error('Save your name first.');
+  const want = new Set(ids);
+  let n = 0;
+  for (const r of await listRecipes()) {
+    if (!want.has(r.id) || r.authorId) continue;
+    await saveRecipe({ ...r, authorId: me.id, authorName: me.name }, { keepUpdatedAt: false });
+    n++;
+  }
+  await setMeta('created_here', JSON.stringify([...new Set([...(await readIds('created_here')), ...ids])].slice(-3000)));
+  return n;
+}
+
+/** "Hide on this phone": for recipes I may not delete. Nothing is sent to the family. */
+export async function hideRecipe(id: string): Promise<void> {
+  const ids = await readIds('hidden_ids');
+  if (!ids.includes(id)) await setMeta('hidden_ids', JSON.stringify([...ids, id].slice(-2000)));
+}
+
+/** The recipes to show: everything except what this person hid on this phone. */
+export async function listVisible(): Promise<Recipe[]> {
+  const [all, hidden] = await Promise.all([listRecipes(), readIds('hidden_ids')]);
+  const h = new Set(hidden);
+  return h.size ? all.filter((r) => !h.has(r.id)) : all;
 }

@@ -21,6 +21,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Test the shared box
+        run: node --test sync/test/worker.test.mjs
       - name: Register a free workers.dev address (first time only)
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
         run: |
@@ -37,14 +39,14 @@ jobs:
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
         working-directory: sync
         run: |
-          npx --yes wrangler@4 d1 create family-favorites || true
-          ID=$(npx --yes wrangler@4 d1 list --json | jq -r '.[] | select(.name=="family-favorites") | .uuid')
+          npx --yes wrangler@4.173.1 d1 create family-favorites || true
+          ID=$(npx --yes wrangler@4.173.1 d1 list --json | jq -r '.[] | select(.name=="family-favorites") | .uuid')
           [ -n "$ID" ] || { echo "No database"; exit 1; }
           sed -i "s/^database_id = .*/database_id = \"$ID\"/" wrangler.toml
       - name: Deploy
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
         working-directory: sync
-        run: npx --yes wrangler@4 deploy
+        run: npx --yes wrangler@4.173.1 deploy
       - name: No token yet
         if: ${{ env.CLOUDFLARE_API_TOKEN == '' }}
         run: echo "::notice::Add the CLOUDFLARE_API_TOKEN repository secret to publish the shared box."

@@ -126,6 +126,17 @@ export default function EditScreen() {
     if (!d.title.trim()) { Alert.alert('Add a title', 'Give the recipe a name first.'); return; }
     if (savingRef.current) return; // a fast double tap must not make two recipes
     savingRef.current = true;
+    // If someone else changed this recipe while it was open here, saving would wipe their change. Ask first.
+    if (id && base) {
+      const stored = await getRecipe(id).catch(() => null);
+      if (stored && stored.updatedAt !== base.updatedAt) {
+        const keep = await new Promise<boolean>((done) => Alert.alert('This recipe was changed meanwhile', 'Someone else (or another phone) saved a newer version while you were editing. If you save, your version replaces theirs.', [
+          { text: 'Go back', style: 'cancel', onPress: () => done(false) },
+          { text: 'Save mine', style: 'destructive', onPress: () => done(true) },
+        ]));
+        if (!keep) { savingRef.current = false; return; }
+      }
+    }
     setSaving(true);
     let copied: string | null = null;
     try {

@@ -43,7 +43,12 @@ const untouchedSeed = (r: Recipe) => isSeedId(r.id) && r.createdAt === r.updated
 /** What this phone has changed since the last time it synced: edited recipes and deletions. */
 export function outgoing(recipes: Recipe[], deletes: Record<string, number>, lastPush: number): Wire[] {
   const out: Wire[] = [];
-  for (const r of recipes) if (r.updatedAt > lastPush && !untouchedSeed(r)) out.push({ id: r.id, json: JSON.stringify({ ...r, favorite: false }), updatedAt: r.updatedAt, deleted: false });
+  for (const r of recipes) {
+    if (r.updatedAt <= lastPush || untouchedSeed(r)) continue;
+    // A private recipe never goes to the family. If it was shared before it was made private, tell the box to drop it.
+    if (r.private) out.push({ id: r.id, json: '{}', updatedAt: r.updatedAt, deleted: true });
+    else out.push({ id: r.id, json: JSON.stringify({ ...r, favorite: false }), updatedAt: r.updatedAt, deleted: false });
+  }
   for (const [id, at] of Object.entries(deletes)) if (at > lastPush) out.push({ id, json: '{}', updatedAt: at, deleted: true });
   return out;
 }
@@ -57,7 +62,10 @@ export type PullPlan = { upsert: Recipe[]; remove: string[]; unreadable: number 
 export function planPull(local: Recipe[], incoming: Wire[], deletes: Record<string, number>): PullPlan {
   const byId = new Map(local.map((r) => [r.id, r]));
   const plan: PullPlan = { upsert: [], remove: [], unreadable: 0 };
-  for (const w of incoming) {
+  // If one pull holds several records for the same recipe, only the newest one counts (the later one if they tie).
+  const latest = new Map<string, Wire>();
+  for (const w of incoming) if (w.updatedAt >= (latest.get(w.id)?.updatedAt ?? -1)) latest.set(w.id, w);
+  for (const w of latest.values()) {
     const cur = byId.get(w.id);
     if (w.deleted) {
       if (cur && w.updatedAt > cur.updatedAt) plan.remove.push(w.id);

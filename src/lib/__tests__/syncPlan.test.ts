@@ -29,6 +29,19 @@ describe('outgoing', () => {
   });
 });
 
+describe('privacy and duplicates', () => {
+  test('a private recipe is never sent, and is withdrawn if it was shared', () => {
+    const out = outgoing([rec({ id: 'p', private: true, updatedAt: 50 })], {}, 10);
+    expect(out).toHaveLength(1);
+    expect(out[0].deleted).toBe(true);
+    expect(out[0].json).toBe('{}');
+  });
+  test('one pull with a recipe and its later delete ends deleted', () => {
+    const p = planPull([], [wire(rec({ id: 'z', updatedAt: 5 })), { id: 'z', json: '{}', updatedAt: 9, deleted: true }], {});
+    expect(p.upsert).toEqual([]);
+  });
+});
+
 describe('planPull', () => {
   test('adds new recipes, newer wins, older ignored', () => {
     const p = planPull([rec({ id: 'a', updatedAt: 10, favorite: true })], [wire(rec({ id: 'a', title: 'New', updatedAt: 20 })), wire(rec({ id: 'b' })), wire(rec({ id: 'a', updatedAt: 5 }))], {});

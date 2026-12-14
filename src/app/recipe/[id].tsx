@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useEffect, useCallback, useRef, useState } from 'react';
 import { Alert, Image, Platform, Pressable, ScrollView, View } from 'react-native';
-import { copyToMine, deleteRecipe, getMember, getRecipe, saveRecipe, setFavorite } from '@/lib/db';
+import { onSynced } from '@/lib/changes';
+import { copyToMine, deleteRecipe, getMember, getRecipe, hideRecipe, saveRecipe, setFavorite } from '@/lib/db';
+import { getSyncKey } from '@/lib/sync';
 import { canEdit, isMine, type Member } from '@/lib/family';
 import { deletePhotos, keepPhoto, photoUri, prepareImage } from '@/lib/photos';
 import { SCALES, scaleRecipe } from '@/lib/scale';
@@ -32,7 +34,10 @@ export default function RecipeScreen() {
   const [me, setMe] = useState<Member | null>(null);
   const insets = useSafeAreaInsets();
 
-  useFocusEffect(useCallback(() => { getRecipe(id).then(setR).catch(() => setR(null)); getMember().then(setMe).catch(() => {}); }, [id]));
+  const [shared, setShared] = useState(false);
+  const refresh = useCallback(() => { getRecipe(id).then(setR).catch(() => setR(null)); getMember().then(setMe).catch(() => {}); getSyncKey().then((k) => setShared(!!k)).catch(() => {}); }, [id]);
+  useFocusEffect(refresh);
+  useEffect(() => onSynced(() => { getRecipe(id).then((x) => { if (x) setR(x); }).catch(() => {}); }), [id]);
 
   if (r === undefined) return null;
   if (r === null) return <Text style={[T.body, { padding: 24 }]}>This recipe could not be found.</Text>;
@@ -47,7 +52,9 @@ export default function RecipeScreen() {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
     if (res.canceled) return;
     const img = await prepareImage(res.assets[0].uri, 1568, false);
-    const saved = await saveRecipe({ ...r, photos: [...r.photos, keepPhoto(img.uri)] });
+    // Re-read first: a sync may have brought someone's newer edit since this screen opened, and only the photos should change.
+    const fresh = (await getRecipe(r.id)) ?? r;
+    const saved = await saveRecipe({ ...fresh, photos: [...fresh.photos, keepPhoto(img.uri)] });
     setR(saved);
   };
   const mineToEdit = canEdit(r, me);
@@ -58,7 +65,7 @@ export default function RecipeScreen() {
   const removePhoto = (name: string) =>
     Alert.alert('Remove this photo?', 'It will be removed from this phone.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: safe(async () => { const saved = await saveRecipe({ ...r, photos: r.photos.filter((x) => x !== name) }); deletePhotos([name]); setR(saved); }) },
+      { text: 'Remove', style: 'destructive', onPress: safe(async () => { const fresh = (await getRecipe(r.id)) ?? r; const saved = await saveRecipe({ ...fresh, photos: fresh.photos.filter((x) => x !== name) }); deletePhotos([name]); setR(saved); }) },
     ]);
   const handwritingName = withHw ? r.photos[0] : undefined;
   const sendImage = async () => {
@@ -77,8 +84,13 @@ export default function RecipeScreen() {
     else if (k === 'pdf') void exec('pdf', () => sharePdf(shown, handwritingName));
     else void exec('txt', () => shareText(shown));
   };
+  const hide = () =>
+    Alert.alert('Hide this recipe on this phone?', `"${r.title}" stays with the family. It just won't show up here. Only the person who posted it (or someone they allowed) can delete it for everyone.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Hide', onPress: safe(async () => { await hideRecipe(r.id); router.back(); }) },
+    ]);
   const remove = () =>
-    Alert.alert('Delete this recipe?', `"${r.title}" and its photos will be removed from this phone.`, [
+    Alert.alert('Delete this recipe?', shared ? `"${r.title}" will be removed from everyone's phones in the family, not just yours.` : `"${r.title}" and its photos will be removed from this phone.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: safe(async () => { await deleteRecipe(r.id); deletePhotos(r.photos); router.back(); }) },
     ]);
@@ -134,7 +146,9 @@ export default function RecipeScreen() {
           <Button label="Print" icon="print-outline" kind="ghost" onPress={() => void exec('print', () => printCard(shown, r.photos[0] && withHw ? r.photos[0] : undefined))} />
         </View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button label="Delete" icon="trash-outline" kind="danger" style={{ flex: 1 }} onPress={remove} />
+          {mineToEdit
+            ? <Button label={shared ? 'Delete for everyone' : 'Delete'} icon="trash-outline" kind="danger" style={{ flex: 1 }} onPress={remove} />
+            : <Button label="Hide on this phone" icon="eye-off-outline" kind="ghost" style={{ flex: 1 }} onPress={hide} />}
         </View>
       </ScrollView>
       <View style={{ flexDirection: 'row', gap: 10, padding: S.pad, paddingBottom: insets.bottom + S.pad, backgroundColor: C.page, borderTopWidth: 1, borderTopColor: C.decoration }}>

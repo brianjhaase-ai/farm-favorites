@@ -1,6 +1,6 @@
 {
   "name": "farm-favorites",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "main": "expo-router/entry",
   "private": true,
   "scripts": {

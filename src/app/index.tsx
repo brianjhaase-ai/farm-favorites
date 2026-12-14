@@ -7,7 +7,8 @@ import { FlatList, Image, Pressable, ScrollView, TextInput, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setPendingPhoto } from '@/lib/draftStore';
 import { backupReminderDue } from '@/lib/backup';
-import { getBackupState, getMember, listRecipes, snoozeBackupReminder } from '@/lib/db';
+import { getBackupState, getMember, listVisible, snoozeBackupReminder } from '@/lib/db';
+import { getSyncStatus, onSyncStatus, type SyncStatus } from '@/lib/syncRunner';
 import { authorsOf, type Member } from '@/lib/family';
 import { CATEGORIES, type Recipe } from '@/lib/types';
 import { Button, Chip } from '@/ui/components';
@@ -26,9 +27,11 @@ export default function Home() {
   const [remind, setRemind] = useState(false);
   const [author, setAuthor] = useState<string | null>(null);
   const [me, setMe] = useState<Member | null>(null);
+  const [sync, setSync] = useState<SyncStatus>(getSyncStatus());
+  useEffect(() => onSyncStatus(setSync), []);
 
   const load = useCallback(() => {
-    listRecipes().then(async (r) => {
+    listVisible().then(async (r) => {
       setLoadError(false); setRecipes(r);
       getMember().then(setMe).catch(() => {});
       try { setRemind(backupReminderDue(await getBackupState(), r.length)); } catch { setRemind(false); }
@@ -103,6 +106,13 @@ export default function Home() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: S.pad, paddingBottom: 10 }}>
           {authors.map((a) => <Chip key={a.id} label={`Posted by ${a.id === me?.id ? 'me' : a.name}`} active={author === a.id} onPress={() => setAuthor(author === a.id ? null : a.id)} />)}
         </ScrollView>
+      ) : null}
+      {sync.state === 'error' ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Sharing with the family has a problem. Tap for details." onPress={() => router.push('/family')}
+          style={{ marginHorizontal: S.pad, marginBottom: 10, backgroundColor: C.soft, borderWidth: 1.5, borderColor: C.danger, borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Ionicons name="alert-circle" size={24} color={C.danger} />
+          <Text style={[T.small, { flex: 1, color: C.text }]}>Not syncing with the family: {sync.message} Tap for details.</Text>
+        </Pressable>
       ) : null}
       {remind ? (
         <View style={{ marginHorizontal: S.pad, marginBottom: 10, backgroundColor: C.soft, borderRadius: 14, padding: 12, gap: 8 }}>

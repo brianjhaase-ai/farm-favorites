@@ -37,7 +37,11 @@ export async function callClaude(c: ClaudeCall, fetchFn: typeof fetch = fetch): 
     try {
       const res = await fetchFn('https://api.anthropic.com/v1/messages', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-api-key': c.apiKey, 'anthropic-version': '2023-06-01' },
+        headers: {
+          'content-type': 'application/json', 'x-api-key': c.apiKey, 'anthropic-version': '2023-06-01',
+          // A browser may only call the Anthropic API directly with this header (the key is the person's own, kept on their device).
+          ...(typeof document !== 'undefined' ? { 'anthropic-dangerous-direct-browser-access': 'true' } : {}),
+        },
         body,
         signal: ctl.signal,
       });
