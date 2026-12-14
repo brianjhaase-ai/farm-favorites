@@ -4,7 +4,7 @@ import type { Recipe } from '../types';
 const me: Member = { id: 'me1', name: 'Sue' };
 const rec = (over: Partial<Recipe> = {}): Recipe => ({
   id: 'r1', title: 'Muffins', description: '', category: '', tags: [], servings: '', prepTime: '', cookTime: '', ingredients: [], steps: [], variations: [], notes: '', source: '', photos: [],
-  favorite: false, authorId: '', authorName: '', private: false, copiedFrom: '', createdAt: 10, updatedAt: 10, ...over,
+  favorite: false, authorId: '', authorName: '', private: false, copiedFrom: '', editors: [], createdAt: 10, updatedAt: 10, ...over,
 });
 
 describe('who posted what', () => {
@@ -16,6 +16,10 @@ describe('who posted what', () => {
     expect(canEdit(rec(), me)).toBe(true);
     expect(canEdit(rec({ authorId: 'me1' }), me)).toBe(true);
     expect(canEdit(rec({ authorId: 'zed' }), me)).toBe(false);
+    expect(canEdit(rec({ authorId: 'zed', editors: ['me1'] }), me)).toBe(true);
+    expect(canEdit(rec({ authorId: 'zed', editors: ['other'] }), me)).toBe(false);
+    expect(canEdit(rec({ authorId: 'zed', editors: ['*'] }), me)).toBe(true);
+    expect(canEdit(rec({ authorId: 'zed', editors: ['*'] }), null)).toBe(false);
     expect(isMine(rec({ id: 'seed-1' }), me)).toBe(false);
   });
   it('builds a pack from my own, non-private, non-starter recipes', () => {

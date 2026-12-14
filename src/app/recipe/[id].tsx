@@ -4,7 +4,7 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router
 import React, { useCallback, useRef, useState } from 'react';
 import { Alert, Image, Platform, Pressable, ScrollView, View } from 'react-native';
 import { copyToMine, deleteRecipe, getMember, getRecipe, saveRecipe, setFavorite } from '@/lib/db';
-import { canEdit, type Member } from '@/lib/family';
+import { canEdit, isMine, type Member } from '@/lib/family';
 import { deletePhotos, keepPhoto, photoUri, prepareImage } from '@/lib/photos';
 import { SCALES, scaleRecipe } from '@/lib/scale';
 import { printCard, sharePdf, shareImage, shareText } from '@/lib/shareIo';
@@ -141,7 +141,8 @@ export default function RecipeScreen() {
         <Button label="Share" icon="share-social" busy={busy === 'img' || busy === 'pdf' || busy === 'txt'} style={{ flex: 2 }} onPress={() => setSharing(true)} />
         {mineToEdit
           ? <Button label="Edit" icon="create-outline" kind="ghost" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/edit', params: { id: r.id } })} />
-          : <Button label="Make my copy" icon="copy-outline" kind="ghost" style={{ flex: 1 }} onPress={safe(makeCopy)} />}
+          : null}
+        {!isMine(r, me) ? <Button label="Make my copy" icon="copy-outline" kind="ghost" style={{ flex: 1 }} onPress={safe(makeCopy)} /> : null}
       </View>
       </View>
       <SubstituteSheet line={subLine} recipeTitle={r.title} ingredients={r.ingredients} onClose={() => setSubLine(null)} />

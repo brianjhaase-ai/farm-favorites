@@ -1,10 +1,22 @@
 /** Talks to the family's shared recipe box. The phone stays the main copy; this brings everyone's recipes together. */
-import { applySynced, getDeletes, getMeta, listRecipes, setMeta } from './db';
+import { applySynced, getDeletes, getMember, getMeta, listRecipes, setMeta } from './db';
 import { photoExists, readPhotos, restorePhoto } from './photos';
 import { base64ToBytes, bytesToBase64, decodeKey, encodeKey, outgoing, planPull, type Wire } from './syncPlan';
 
 /** Where our family's shared box lives (a free Cloudflare Worker). */
 export const BOX_URL = process.env.EXPO_PUBLIC_BOX_URL ?? 'https://family-favorites-sync.haase-family.workers.dev';
+
+export type FamilyMember = { id: string; name: string };
+
+/** Everyone who has joined the shared box, as last seen. */
+export async function getFamilyMembers(): Promise<FamilyMember[]> {
+  try {
+    const v = JSON.parse((await getMeta('family_members')) ?? '[]') as unknown;
+    return Array.isArray(v) ? v.filter((m): m is FamilyMember => !!m && typeof m.id === 'string' && typeof m.name === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 export type SyncResult = { sent: number; got: number; removed: number; photosSent: number; photosGot: number; unreadable: number };
 
@@ -58,6 +70,7 @@ async function run(): Promise<SyncResult | null> {
   let since = Number((await getMeta('sync_seq')) ?? 0) || 0;
   const res: SyncResult = { sent: 0, got: 0, removed: 0, photosSent: 0, photosGot: 0, unreadable: 0 };
 
+  const me = await getMember();
   const recipes = await listRecipes();
   const deletes = await getDeletes();
   let queue: Wire[] = outgoing(recipes, deletes, lastPush);
@@ -77,7 +90,8 @@ async function run(): Promise<SyncResult | null> {
   for (let guard = 0; guard < 50; guard++) {
     const batch = queue.slice(0, 200);
     queue = queue.slice(200);
-    const r = await call<{ recipes: Wire[]; seq: number; more: boolean }>(c, '/sync', { method: 'POST', body: JSON.stringify({ since, recipes: batch }) });
+    const r = await call<{ recipes: Wire[]; seq: number; more: boolean; members?: FamilyMember[] }>(c, '/sync', { method: 'POST', body: JSON.stringify({ since, recipes: batch, member: me }) });
+    if (r.members) await setMeta('family_members', JSON.stringify(r.members));
     res.sent += batch.length;
     incomingAll.push(...r.recipes);
     since = r.seq;

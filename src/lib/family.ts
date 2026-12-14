@@ -10,8 +10,15 @@ export const isSeedId = (id: string) => id.startsWith('seed-');
 export const isMine = (r: Pick<Recipe, 'id' | 'authorId'>, me: Member | null) =>
   r.authorId ? r.authorId === me?.id : !isSeedId(r.id);
 
-/** Others' recipes are read-only on this phone; "Make my copy" turns one into mine. */
-export const canEdit = (r: Pick<Recipe, 'id' | 'authorId'>, me: Member | null) => !r.authorId || r.authorId === me?.id;
+/** Anyone who may be allowed to edit: "*" in a recipe's editors list means the whole family. */
+export const EVERYONE = '*';
+
+/**
+ * Who may change a recipe: whoever posted it, and anyone the poster allowed (named, or everyone).
+ * Everyone else gets "Make my copy". This is a family courtesy inside the app, not a lock: there are no logins.
+ */
+export const canEdit = (r: Pick<Recipe, 'id' | 'authorId' | 'editors'>, me: Member | null) =>
+  !r.authorId || r.authorId === me?.id || (!!me && (r.editors.includes(EVERYONE) || r.editors.includes(me.id)));
 
 /** Stamp my name on recipes I posted that do not have one yet. Returns only the ones that changed. */
 export function stampMine(recipes: Recipe[], me: Member): Recipe[] {
@@ -70,7 +77,7 @@ export function planMerge(local: Recipe[], incoming: Recipe[], mode: 'restore' |
 
 /** A personal copy of someone else's recipe. */
 export function copyOf(r: Recipe, me: Member, newId: string, now: number): Recipe {
-  return { ...r, id: newId, authorId: me.id, authorName: me.name, copiedFrom: r.id, favorite: false, private: false, createdAt: now, updatedAt: now };
+  return { ...r, id: newId, authorId: me.id, authorName: me.name, copiedFrom: r.id, favorite: false, private: false, editors: [], createdAt: now, updatedAt: now };
 }
 
 /** A short file name for a pack: farm-favorites-from-sue-2026-12-13.zip */

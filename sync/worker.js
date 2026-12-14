@@ -13,6 +13,7 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS recipes (id TEXT PRIMARY KEY, json TEXT NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0, seq INTEGER NOT NULL)',
   'CREATE INDEX IF NOT EXISTS recipes_seq ON recipes (seq)',
+  'CREATE TABLE IF NOT EXISTS members (id TEXT PRIMARY KEY, name TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS photos (name TEXT PRIMARY KEY, data TEXT NOT NULL)',
   "INSERT OR IGNORE INTO meta (k, v) VALUES ('seq', '0')",
 ];
@@ -63,13 +64,18 @@ export default {
             ).bind(r.id, r.json, Number(r.updatedAt) || 0, r.deleted ? 1 : 0),
           );
         }
+        const me = body.member;
+        if (me && typeof me.id === 'string' && typeof me.name === 'string' && me.id.length <= 60 && me.name.trim() && me.name.length <= 40) {
+          stmts.push(db.prepare('INSERT INTO members (id, name) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name').bind(me.id, me.name.trim()));
+        }
         await db.batch(stmts);
+        const members = (await db.prepare('SELECT id, name FROM members ORDER BY name LIMIT 100').all()).results;
         const rows = await db.prepare('SELECT id, json, updated_at AS updatedAt, deleted, seq FROM recipes WHERE seq > ? ORDER BY seq LIMIT 200').bind(since).all();
         const list = rows.results;
         const seqNow = Number((await db.prepare("SELECT v FROM meta WHERE k = 'seq'").first()).v);
         const last = list.length ? list[list.length - 1].seq : seqNow;
         const more = list.length === 200;
-        return json({ recipes: list.map((r) => ({ id: r.id, json: r.json, updatedAt: r.updatedAt, deleted: !!r.deleted })), seq: more ? last : seqNow, more });
+        return json({ recipes: list.map((r) => ({ id: r.id, json: r.json, updatedAt: r.updatedAt, deleted: !!r.deleted })), seq: more ? last : seqNow, more, members });
       }
 
       if (url.pathname === '/photos/missing' && request.method === 'POST') {

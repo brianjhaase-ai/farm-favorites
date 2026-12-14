@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
-import { getMember, listRecipes, setMemberName } from '@/lib/db';
+import { Alert, ScrollView, Switch, View } from 'react-native';
+import { getMember, getMyEditors, listRecipes, setMemberName, setMyEditors } from '@/lib/db';
+import { EVERYONE } from '@/lib/family';
 import { describeImport, importPack, sendPack } from '@/lib/familyIo';
 import { inviteFamily } from '@/lib/shareIo';
-import { BOX_URL, connect, getSyncKey, setSyncKey } from '@/lib/sync';
+import { BOX_URL, connect, getFamilyMembers, getSyncKey, setSyncKey, type FamilyMember } from '@/lib/sync';
 import { decodeKey, encodeKey } from '@/lib/syncPlan';
 import { getSyncStatus, onSyncStatus, runSync, type SyncStatus } from '@/lib/syncRunner';
 import { Button, Field } from '@/ui/components';
@@ -18,7 +19,18 @@ export default function Family() {
   const [code, setCode] = useState('');
   const [joined, setJoined] = useState<string | null>(null); // the family code word, once connected
   const [status, setStatus] = useState<SyncStatus>(getSyncStatus());
+  const [people, setPeople] = useState<FamilyMember[]>([]);
+  const [editors, setEditors] = useState<string[]>([]);
+  useEffect(() => {
+    getFamilyMembers().then(setPeople).catch(() => {});
+    getMyEditors().then(setEditors).catch(() => {});
+  }, [status.state]);
   useEffect(() => onSyncStatus(setStatus), []);
+  const toggleEditor = (id: string, on: boolean) => {
+    const next = id === EVERYONE ? (on ? [EVERYONE] : []) : on ? [...editors.filter((x) => x !== EVERYONE), id] : editors.filter((x) => x !== id);
+    setEditors(next);
+    setMyEditors(next).catch((e) => Alert.alert('Something went wrong', (e as Error).message));
+  };
   useEffect(() => { getSyncKey().then((k) => setJoined((k && decodeKey(k)?.code) || null)).catch(() => {}); }, []);
   useEffect(() => {
     getMember().then((m) => { setName(m?.name ?? ''); setMine(m?.name ?? null); }).catch(() => {});
@@ -80,6 +92,22 @@ export default function Family() {
           <Button label="Connect" icon="link-outline" onPress={join} busy={busy === 'join'} disabled={code.trim().length < 6} />
         </>
       )}
+      {joined ? (
+        <>
+          <View style={{ height: 28 }} />
+          <Text style={[T.h2, { marginBottom: 6 }]}>Who can edit my recipes</Text>
+          <Text style={[T.small, { marginBottom: 12 }]}>Everyone can see every recipe. Choose who may also change yours. Anyone else can still make their own copy. Recipes you post later follow this too.</Text>
+          {!mine ? <Text style={[T.small, { marginBottom: 8 }]}>Save your name first.</Text> : (
+            <>
+              <EditorRow label="Everyone in the family" on={editors.includes(EVERYONE)} onChange={(v) => toggleEditor(EVERYONE, v)} />
+              {people.filter((p) => p.name !== mine).map((p) => (
+                <EditorRow key={p.id} label={p.name} on={editors.includes(EVERYONE) || editors.includes(p.id)} disabled={editors.includes(EVERYONE)} onChange={(v) => toggleEditor(p.id, v)} />
+              ))}
+              {!people.some((p) => p.name !== mine) ? <Text style={T.small}>Nobody else has joined yet. When they connect, they will show up here.</Text> : null}
+            </>
+          )}
+        </>
+      ) : null}
       <View style={{ height: 28 }} />
       <Text style={[T.h2, { marginBottom: 6 }]}>1. Invite family</Text>
       <Text style={[T.small, { marginBottom: 12 }]}>Sends a message with the download link. Pick Messages, email, WhatsApp or anything else on your phone.</Text>
@@ -98,5 +126,15 @@ export default function Family() {
       </View>
       {!mine ? <Text style={[T.small, { marginTop: 8 }]}>Save your name first to send recipes.</Text> : null}
     </ScrollView>
+  );
+}
+
+function EditorRow({ label, on, onChange, disabled }: { label: string; on: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  const { C, T } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, borderBottomWidth: 1, borderBottomColor: C.decoration }}>
+      <Text style={[T.body, { flex: 1 }]}>{label}</Text>
+      <Switch accessibilityLabel={`${label} can edit my recipes`} value={on} disabled={disabled} onValueChange={onChange} trackColor={{ true: C.accent, false: C.border }} thumbColor={C.surface} />
+    </View>
   );
 }

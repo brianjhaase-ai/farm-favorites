@@ -1,7 +1,7 @@
 import { base64ToBytes, bytesToBase64, decodeKey, encodeKey, outgoing, planPull, type Wire } from '../syncPlan';
 import type { Recipe } from '../types';
 
-const rec = (o: Partial<Recipe> = {}): Recipe => ({ id: 'a', title: 'Pie', description: '', category: '', tags: [], servings: '', prepTime: '', cookTime: '', ingredients: [], steps: [], variations: [], notes: '', source: '', photos: [], favorite: false, authorId: 'u1', authorName: 'Sue', private: false, copiedFrom: '', createdAt: 1, updatedAt: 10, ...o });
+const rec = (o: Partial<Recipe> = {}): Recipe => ({ id: 'a', title: 'Pie', description: '', category: '', tags: [], servings: '', prepTime: '', cookTime: '', ingredients: [], steps: [], variations: [], notes: '', source: '', photos: [], favorite: false, authorId: 'u1', authorName: 'Sue', private: false, copiedFrom: '', editors: [], createdAt: 1, updatedAt: 10, ...o });
 const wire = (r: Recipe, o: Partial<Wire> = {}): Wire => ({ id: r.id, json: JSON.stringify(r), updatedAt: r.updatedAt, deleted: false, ...o });
 
 describe('family key', () => {

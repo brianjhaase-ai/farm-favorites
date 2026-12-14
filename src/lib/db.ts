@@ -46,7 +46,7 @@ async function loadSeeds(db: Store) {
   if (!todo.length) return;
   const now = Date.now();
   for (const s of todo) {
-    const recipe: Recipe = { favorite: false, photos: [], variations: [], tags: [], authorId: '', authorName: '', private: false, copiedFrom: '', ...s.recipe, id: s.id, createdAt: now, updatedAt: now };
+    const recipe: Recipe = { favorite: false, photos: [], variations: [], tags: [], authorId: '', authorName: '', private: false, copiedFrom: '', editors: [], ...s.recipe, id: s.id, createdAt: now, updatedAt: now };
     await db.addIfMissing({ id: recipe.id, json: JSON.stringify(recipe), updatedAt: now });
     loaded.push(s.id);
   }
@@ -86,10 +86,10 @@ export async function saveRecipe(draft: RecipeDraft & { id?: string; favorite?: 
   const now = Date.now();
   const updatedAt = opts.keepUpdatedAt && draft.updatedAt ? draft.updatedAt : now;
   const id = draft.id ?? newId();
-  let recipe: Recipe = { favorite: false, photos: [], variations: [], tags: [], authorId: '', authorName: '', private: false, copiedFrom: '', ...draft, id, createdAt: draft.createdAt ?? now, updatedAt };
+  let recipe: Recipe = { favorite: false, photos: [], variations: [], tags: [], authorId: '', authorName: '', private: false, copiedFrom: '', editors: [], ...draft, id, createdAt: draft.createdAt ?? now, updatedAt };
   if (!opts.keepUpdatedAt && !recipe.authorId && !isSeedId(id)) {
     const me = await getMember();
-    if (me) recipe = { ...recipe, authorId: me.id, authorName: me.name };
+    if (me) recipe = { ...recipe, authorId: me.id, authorName: me.name, editors: recipe.editors.length ? recipe.editors : await getMyEditors() };
   }
   const db = await getDb();
   await db.putRecipe({ id: recipe.id, json: JSON.stringify(recipe), updatedAt });
@@ -210,3 +210,28 @@ export async function getBackupState(now = Date.now()): Promise<{ lastBackup: nu
 }
 export const markBackedUp = (now = Date.now()) => setMeta('last_backup', String(now));
 export const snoozeBackupReminder = (until: number) => setMeta('backup_snooze', String(until));
+
+/** The family members I let edit my recipes (member ids, or "*" for everyone). New recipes start with these. */
+export async function getMyEditors(): Promise<string[]> {
+  try {
+    const v = JSON.parse((await getMeta('default_editors')) ?? '[]') as unknown;
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Choose who may edit my recipes, now and for new ones. Updates every recipe I posted. */
+export async function setMyEditors(ids: string[]): Promise<number> {
+  const me = await getMember();
+  if (!me) throw new Error('Save your name first.');
+  await setMeta('default_editors', JSON.stringify(ids));
+  let n = 0;
+  for (const r of await listRecipes()) {
+    if (r.authorId !== me.id) continue;
+    if (r.editors.length === ids.length && r.editors.every((x) => ids.includes(x))) continue;
+    await saveRecipe({ ...r, editors: ids }, { keepUpdatedAt: false });
+    n++;
+  }
+  return n;
+}
