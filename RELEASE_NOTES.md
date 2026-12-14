@@ -1,3 +1,5 @@
+Family Favorites 1.5.1
+- Fixes recipes that never reached the family box from a phone that had synced with an older version: this update sends all your recipes once more.
 Family Favorites 1.5.0
 - Edits can no longer be silently lost. If someone edits a recipe at the same time as you, yours is kept as a private copy ending in "(your version)". A wrong clock on a phone can no longer make its edits lose.
 - Only the person who posted a recipe controls who can edit it or whether it is private. Other editors can change the text, but not the owner or the sharing settings.

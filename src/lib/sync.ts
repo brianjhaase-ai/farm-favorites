@@ -160,6 +160,13 @@ async function run(boxReset: boolean): Promise<SyncResult | null> {
     dirty = new Set(legacyDirty(all, deletes, Number((await getMeta('sync_push')) ?? 0) || 0));
     await setDirty([...dirty]);
   }
+  if (!(await getMeta('dirty_all_v1'))) {
+    // Once: older versions could mark a send as done after it failed, so send everything again. The box ignores copies it already has.
+    for (const r of all) dirty.add(r.id);
+    for (const id of Object.keys(deletes)) dirty.add(id);
+    await setDirty([...dirty]);
+    await setMeta('dirty_all_v1', '1');
+  }
   let queue: Wire[] = outgoing(all, deletes, dirty);
 
   // Pictures go first, so a recipe rarely shows up on another phone without them. They can never stop the recipes: failures are remembered and retried next time.
