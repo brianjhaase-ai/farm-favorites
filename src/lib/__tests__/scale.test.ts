@@ -1,4 +1,4 @@
-import { factorForLimit, formatAmount, limitChoices, parseAmount, parseIngredient, scaleLine, scaleRecipe } from '../scale';
+import { factorForLimit, formatAmount, limitChoices, parseAmount, parseIngredient, scaleInline, scaleLine, scaleRecipe } from '../scale';
 
 describe('scaling', () => {
   it('parses every way an amount is written', () => {
@@ -89,5 +89,20 @@ describe('scale to what I have', () => {
     const out = scaleRecipe({ ingredients: ['2 lb venison', '1 cup rice'], servings: '4', notes: '' }, 2.5, '5 lb venison');
     expect(out.ingredients).toEqual(['5 lb venison', '2 1/2 cup rice']);
     expect(out.notes).toContain('5 lb venison');
+  });
+});
+
+describe('amounts inside directions', () => {
+  it('scales measured amounts but not times, temperatures or pan sizes', () => {
+    expect(scaleInline('Bake 30 minutes at 350°F in a 9-inch pan, then add 1 cup of the broth.', 2.5)).toBe('Bake 30 minutes at 350°F in a 9-inch pan, then add 2 1/2 cup of the broth.');
+    expect(scaleInline('Stir in 2-3 tbsp oil and 1/2 tsp salt.', 2)).toBe('Stir in 4-6 tbsp oil and 1 tsp salt.');
+    expect(scaleInline('Add 200g flour and 1 1/2 lbs meat.', 2)).toBe('Add 400g flour and 3 lbs meat.');
+    expect(scaleInline('Simmer 2 hours, step 3.', 4)).toBe('Simmer 2 hours, step 3.');
+  });
+  it('scales directions, variations and notes with the recipe', () => {
+    const out = scaleRecipe({ ingredients: ['2 lb venison'], servings: '4', notes: 'Makes 6 cups.', steps: ['Brown 1 lb of the venison, 10 min.'], variations: [{ title: 'Spicy', lines: ['1 tsp chili'] }] }, 2);
+    expect(out.steps).toEqual(['Brown 2 lb of the venison, 10 min.']);
+    expect(out.variations?.[0].lines).toEqual(['2 tsp chili']);
+    expect(out.notes).toContain('Makes 12 cups.');
   });
 });

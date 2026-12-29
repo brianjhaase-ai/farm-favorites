@@ -1,5 +1,5 @@
 Family Favorites 1.6.0
-- New: "Use what I have" on any recipe. Pick the ingredient you are short on (the venison, the eggs), type how much you have (5, 3 1/2 lb, 40 oz), and every ingredient is scaled to fit. Works across units (oz and lb, cups and quarts) and carries into cook mode.
+- New: "Use what I have" on any recipe. Pick the ingredient you are short on (the venison, the eggs), type how much you have (5, 3 1/2 lb, 40 oz), and every ingredient is scaled to fit. Works across units (oz and lb, cups and quarts) and carries into cook mode. Amounts with a measuring unit in the directions, variations and notes scale too; times and temperatures do not.
 Family Favorites 1.5.2
 - Updating retries the download automatically if your connection drops, and says plainly when the phone has no internet.
 Family Favorites 1.5.1

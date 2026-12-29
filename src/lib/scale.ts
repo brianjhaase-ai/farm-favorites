@@ -129,17 +129,39 @@ export function scaleLabel(factor: number): string {
   return SCALES.find((s) => s.value === factor)?.label ?? `${formatAmount(factor)}×`;
 }
 
+const LONG_UNITS = Object.keys(UNITS).filter((u) => !['c', 'g', 'l'].includes(u)).sort((x, y) => y.length - x.length).join('|');
+// A number (or range) followed by a measuring unit: "1 1/2 cups", "2-3 tbsp", "5g". Times, temperatures and inches have no such unit, so they never match.
+const INLINE = new RegExp(String.raw`(^|[^\w/.])(${NUM})(?:(\s*(?:-|–|to)\s*)(${NUM}))?(?:([\s-]+(?:${LONG_UNITS}))|(g|l))(?![A-Za-z])`, 'gi');
+
+/** Scale amounts written inside a sentence ("add 1 cup of the broth" x2 -> "add 2 cup of the broth"). Only numbers right before a measuring unit change. */
+export function scaleInline(text: string, factor: number): string {
+  if (factor === 1) return text;
+  return text.replace(INLINE, (_m, pre: string, a: string, mid: string | undefined, b: string | undefined, unit: string | undefined, short: string | undefined) =>
+    `${pre}${formatAmount(parseAmount(a) * factor)}${mid && b ? `${mid}${formatAmount(parseAmount(b) * factor)}` : ''}${unit ?? short ?? ''}`);
+}
+
+/** An ingredient-style line: its leading amount, plus any measured amount later in the line ("2 lb meat, browned in 1 tbsp oil"). */
+export function scaleLineFull(line: string, factor: number): string {
+  if (factor === 1 || line.trim().startsWith('#')) return line;
+  const m = line.match(LEAD);
+  if (!m) return scaleInline(line, factor);
+  return scaleLine(line.slice(0, m[0].length), factor) + scaleInline(line.slice(m[0].length), factor);
+}
+
 /**
- * A copy of the recipe with ingredient amounts and servings scaled. Directions, variations and notes keep
- * their original amounts, and a note on the card says so, so the card stays honest when it is shared.
+ * A copy of the recipe scaled by one number: ingredient amounts and servings, plus any amounts with a measuring unit
+ * inside the directions, variations and notes. Times, temperatures and pan sizes are left alone. A note on the card says what was done.
  */
-export function scaleRecipe<T extends Pick<Recipe, 'ingredients' | 'servings' | 'notes'>>(r: T, factor: number, because?: string): T {
+type Scalable = Pick<Recipe, 'ingredients' | 'servings' | 'notes'> & Partial<Pick<Recipe, 'steps' | 'variations'>>;
+export function scaleRecipe<T extends Scalable>(r: T, factor: number, because?: string): T {
   if (factor === 1) return r;
-  const note = `Scaled ${because ? `to use ${because} (${scaleLabel(factor)})` : `to ${scaleLabel(factor)}`}. Only the ingredient amounts and servings were changed; amounts inside the directions and variations are the original recipe's.`;
+  const note = `Scaled ${because ? `to use ${because} (${scaleLabel(factor)})` : `to ${scaleLabel(factor)}`}. Ingredient amounts, servings, and amounts with a measuring unit in the directions and notes were scaled. Times and temperatures were not.`;
   return {
     ...r,
-    ingredients: r.ingredients.map((l) => scaleLine(l, factor)),
+    ingredients: r.ingredients.map((l) => scaleLineFull(l, factor)),
     servings: r.servings ? scaleLine(r.servings, factor) : r.servings,
-    notes: r.notes ? `${note}\n\n${r.notes}` : note,
+    ...(r.steps ? { steps: r.steps.map((l) => (l.trim().startsWith('#') ? l : scaleInline(l, factor))) } : {}),
+    ...(r.variations ? { variations: r.variations.map((v) => ({ ...v, lines: v.lines.map((l) => (l.trim().startsWith('#') ? l : scaleLineFull(l, factor))) })) } : {}),
+    notes: r.notes ? `${note}\n\n${scaleInline(r.notes, factor)}` : note,
   };
 }
