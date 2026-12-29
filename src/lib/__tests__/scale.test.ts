@@ -1,4 +1,4 @@
-import { formatAmount, parseAmount, scaleLine, scaleRecipe } from '../scale';
+import { factorForLimit, formatAmount, limitChoices, parseAmount, parseIngredient, scaleLine, scaleRecipe } from '../scale';
 
 describe('scaling', () => {
   it('parses every way an amount is written', () => {
@@ -51,5 +51,43 @@ describe('scaling', () => {
     const same = { ingredients: ['2 eggs'], servings: '12', notes: '' };
     expect(scaleRecipe(same, 1)).toBe(same);
     expect(scaleRecipe({ ingredients: [], servings: '', notes: '' }, 0.5).notes).toMatch(/^Scaled to ½×/);
+  });
+});
+
+
+describe('scale to what I have', () => {
+  it('reads amount, unit and name', () => {
+    expect(parseIngredient('2 1/2 lb ground venison, thawed')).toEqual({ amount: 2.5, unit: 'lb', name: 'ground venison' });
+    expect(parseIngredient('3 eggs')).toEqual({ amount: 3, unit: null, name: 'eggs' });
+    expect(parseIngredient('# Sauce')).toBeNull();
+    expect(parseIngredient('salt to taste')).toBeNull();
+  });
+  it('lists only lines with an amount', () => {
+    expect(limitChoices(['# Meat', '2 lb venison', 'salt']).map((c) => c.name)).toEqual(['venison']);
+  });
+  it('scales to a plain number in the recipe unit', () => {
+    const r = factorForLimit('2 lb ground venison', '5');
+    expect(r.ok && r.factor).toBeCloseTo(2.5);
+  });
+  it('converts weights and volumes', () => {
+    const w = factorForLimit('2 lb venison', '40 oz');
+    expect(w.ok && w.factor).toBeCloseTo(1.25, 2);
+    const v = factorForLimit('2 cups broth', '1 qt');
+    expect(v.ok && v.factor).toBeCloseTo(2, 2);
+  });
+  it('counts eggs', () => {
+    const e = factorForLimit('3 eggs', '5');
+    expect(e.ok && e.factor).toBeCloseTo(5 / 3);
+  });
+  it('refuses mixing weight with volume, bad input, and wild amounts', () => {
+    expect(factorForLimit('2 lb venison', '3 cups').ok).toBe(false);
+    expect(factorForLimit('2 lb venison', 'lots').ok).toBe(false);
+    expect(factorForLimit('2 lb venison', '5000').ok).toBe(false);
+    expect(factorForLimit('3 eggs', '2 lb').ok).toBe(false);
+  });
+  it('scaled recipe says what it was scaled for', () => {
+    const out = scaleRecipe({ ingredients: ['2 lb venison', '1 cup rice'], servings: '4', notes: '' }, 2.5, '5 lb venison');
+    expect(out.ingredients).toEqual(['5 lb venison', '2 1/2 cup rice']);
+    expect(out.notes).toContain('5 lb venison');
   });
 });

@@ -53,6 +53,78 @@ export const SCALES: { label: string; value: number }[] = [
   { label: '3×', value: 3 },
 ];
 
+// Units a cook can compare: weights in grams, volumes in millilitres. Anything else (eggs, cans, cloves) is counted.
+const UNITS: Record<string, { kind: 'weight' | 'volume'; base: number }> = {
+  g: { kind: 'weight', base: 1 }, gram: { kind: 'weight', base: 1 }, grams: { kind: 'weight', base: 1 },
+  kg: { kind: 'weight', base: 1000 }, kilogram: { kind: 'weight', base: 1000 }, kilograms: { kind: 'weight', base: 1000 },
+  oz: { kind: 'weight', base: 28.3495 }, ounce: { kind: 'weight', base: 28.3495 }, ounces: { kind: 'weight', base: 28.3495 },
+  lb: { kind: 'weight', base: 453.592 }, lbs: { kind: 'weight', base: 453.592 }, pound: { kind: 'weight', base: 453.592 }, pounds: { kind: 'weight', base: 453.592 },
+  tsp: { kind: 'volume', base: 4.92892 }, teaspoon: { kind: 'volume', base: 4.92892 }, teaspoons: { kind: 'volume', base: 4.92892 },
+  tbsp: { kind: 'volume', base: 14.7868 }, tablespoon: { kind: 'volume', base: 14.7868 }, tablespoons: { kind: 'volume', base: 14.7868 },
+  cup: { kind: 'volume', base: 236.588 }, cups: { kind: 'volume', base: 236.588 }, c: { kind: 'volume', base: 236.588 },
+  pt: { kind: 'volume', base: 473.176 }, pint: { kind: 'volume', base: 473.176 }, pints: { kind: 'volume', base: 473.176 },
+  qt: { kind: 'volume', base: 946.353 }, quart: { kind: 'volume', base: 946.353 }, quarts: { kind: 'volume', base: 946.353 },
+  gal: { kind: 'volume', base: 3785.41 }, gallon: { kind: 'volume', base: 3785.41 }, gallons: { kind: 'volume', base: 3785.41 },
+  ml: { kind: 'volume', base: 1 }, l: { kind: 'volume', base: 1000 }, liter: { kind: 'volume', base: 1000 }, liters: { kind: 'volume', base: 1000 }, litre: { kind: 'volume', base: 1000 }, litres: { kind: 'volume', base: 1000 },
+};
+
+type Parsed = { amount: number; unit: string | null; name: string };
+
+/** Split "2 1/2 lb ground venison, thawed" into 2.5, "lb", "ground venison". A range uses its low end. Null if there is no amount. */
+export function parseIngredient(line: string): Parsed | null {
+  if (line.trim().startsWith('#')) return null;
+  const m = line.match(LEAD);
+  if (!m) return null;
+  const amount = parseAmount(m[2]);
+  if (!(amount > 0)) return null;
+  const rest = line.slice(m[0].length).replace(/^\s+/, '');
+  const w = rest.match(/^([A-Za-z]+)\.?(?=\s|$)/);
+  const unit = w && UNITS[w[1].toLowerCase()] ? w[1].toLowerCase() : null;
+  const afterUnit = unit && w ? rest.slice(w[0].length) : rest;
+  const name = afterUnit.replace(/^\s*(of\s+)?/i, '').split(',')[0].replace(/\(.*?\)/g, '').trim();
+  return { amount, unit, name };
+}
+
+/** Ingredient lines that start with an amount, so the cook can pick which one limits the batch. */
+export function limitChoices(ingredients: string[]): { line: string; name: string; amountText: string }[] {
+  const out: { line: string; name: string; amountText: string }[] = [];
+  for (const line of ingredients) {
+    const p = parseIngredient(line);
+    if (!p) continue;
+    out.push({ line, name: p.name || line.trim(), amountText: line.trim().split(',')[0] });
+  }
+  return out;
+}
+
+export type LimitResult = { ok: true; factor: number; label: string } | { ok: false; error: string };
+
+/**
+ * "I have 5 lb" for a line that says "2 lb ground venison": how many times the recipe is that. The unit may be left off
+ * (same unit as the recipe), or given in another unit of the same kind (40 oz for a recipe in lb).
+ */
+export function factorForLimit(line: string, have: string): LimitResult {
+  const ing = parseIngredient(line);
+  if (!ing) return { ok: false, error: 'That ingredient has no amount to scale from.' };
+  const text = have.trim();
+  const m = text.match(new RegExp(String.raw`^(${NUM})\s*([A-Za-z]*)\.?$`, 'i'));
+  const haveAmount = m ? parseAmount(m[1]) : NaN;
+  if (!m || !(haveAmount > 0)) return { ok: false, error: 'Type how much you have, like 5 or 3 1/2 lb.' };
+  const haveUnit = m[2] ? m[2].toLowerCase() : null;
+  let factor: number;
+  if (!haveUnit || haveUnit === ing.unit) {
+    factor = haveAmount / ing.amount;
+  } else {
+    const a = UNITS[haveUnit];
+    const b = ing.unit ? UNITS[ing.unit] : undefined;
+    if (!a) return { ok: false, error: `I do not know the unit "${m[2]}". Try lb, oz, g, kg, cups, tbsp, tsp, or just a number.` };
+    if (!b) return { ok: false, error: `The recipe counts this ingredient, so type just a number, like ${formatAmount(ing.amount)}.` };
+    if (a.kind !== b.kind) return { ok: false, error: `The recipe measures this by ${b.kind}, so ${m[2]} will not work. Use a ${b.kind} unit or just a number.` };
+    factor = (haveAmount * a.base) / (ing.amount * b.base);
+  }
+  if (!(factor >= 0.05 && factor <= 100)) return { ok: false, error: 'That is too far from the recipe to scale safely. Check the amount.' };
+  return { ok: true, factor, label: `${text} ${ing.name}`.trim() };
+}
+
 export function scaleLabel(factor: number): string {
   return SCALES.find((s) => s.value === factor)?.label ?? `${formatAmount(factor)}×`;
 }
@@ -61,9 +133,9 @@ export function scaleLabel(factor: number): string {
  * A copy of the recipe with ingredient amounts and servings scaled. Directions, variations and notes keep
  * their original amounts, and a note on the card says so, so the card stays honest when it is shared.
  */
-export function scaleRecipe<T extends Pick<Recipe, 'ingredients' | 'servings' | 'notes'>>(r: T, factor: number): T {
+export function scaleRecipe<T extends Pick<Recipe, 'ingredients' | 'servings' | 'notes'>>(r: T, factor: number, because?: string): T {
   if (factor === 1) return r;
-  const note = `Scaled to ${scaleLabel(factor)}. Only the ingredient amounts and servings were changed; amounts inside the directions and variations are the original recipe's.`;
+  const note = `Scaled ${because ? `to use ${because} (${scaleLabel(factor)})` : `to ${scaleLabel(factor)}`}. Only the ingredient amounts and servings were changed; amounts inside the directions and variations are the original recipe's.`;
   return {
     ...r,
     ingredients: r.ingredients.map((l) => scaleLine(l, factor)),

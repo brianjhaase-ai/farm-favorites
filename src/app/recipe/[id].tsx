@@ -13,6 +13,7 @@ import { printCard, sharePdf, shareImage, shareText } from '@/lib/shareIo';
 import type { Recipe } from '@/lib/types';
 import { Button, Chip } from '@/ui/components';
 import { SubstituteSheet } from '@/ui/SubstituteSheet';
+import { ScaleToHaveSheet } from '@/ui/ScaleToHaveSheet';
 import { ShareSheet, type ShareKind } from '@/ui/ShareSheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RecipeCard, type CardHandle } from '@/ui/RecipeCard';
@@ -27,6 +28,8 @@ export default function RecipeScreen() {
   const cardRef = useRef<CardHandle>(null);
   const [sharing, setSharing] = useState(false);
   const [factor, setFactor] = useState(1);
+  const [because, setBecause] = useState<string | undefined>(undefined); // set when scaled to fit an ingredient I have
+  const [fitting, setFitting] = useState(false);
   const [subLine, setSubLine] = useState<string | null>(null);
   const [withHw, setWithHw] = useState(false);
   const [hw, setHw] = useState<{ uri: string; aspect: number } | null>(null);
@@ -41,7 +44,7 @@ export default function RecipeScreen() {
 
   if (r === undefined) return null;
   if (r === null) return <Text style={[T.body, { padding: 24 }]}>This recipe could not be found.</Text>;
-  const shown = scaleRecipe(r, factor); // what the card, share and print all use
+  const shown = scaleRecipe(r, factor, because); // what the card, share and print all use
 
   const exec = async (key: string, fn: () => Promise<void>) => {
     setBusy(key);
@@ -123,9 +126,10 @@ export default function RecipeScreen() {
         <View style={{ gap: 8 }}>
           <Text style={T.eyebrow}>Make more or less</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {SCALES.map((s) => <Chip key={s.label} label={s.label} active={factor === s.value} onPress={() => setFactor(s.value)} />)}
+            {SCALES.map((s) => <Chip key={s.label} label={s.label} active={!because && factor === s.value} onPress={() => { setBecause(undefined); setFactor(s.value); }} />)}
+            <Chip label={because ? `Using ${because}` : 'Use what I have'} active={!!because} onPress={() => setFitting(true)} />
           </ScrollView>
-          <Text style={T.small}>Tap any ingredient to see substitutes.</Text>
+          <Text style={T.small}>{because ? `Scaled to use ${because}. Tap 1× to go back.` : 'Tap any ingredient to see substitutes, or "Use what I have" to scale to the one you are short on.'}</Text>
         </View>
         <RecipeCard ref={cardRef} recipe={shown} onIngredientPress={setSubLine} handwriting={hw ? { ...hw, onLoad: () => hwLoaded.current?.() } : undefined} />
         <View style={{ gap: 8 }}>
@@ -159,6 +163,7 @@ export default function RecipeScreen() {
         {!isMine(r, me) ? <Button label="Make my copy" icon="copy-outline" kind="ghost" style={{ flex: 1 }} onPress={safe(makeCopy)} /> : null}
       </View>
       </View>
+      <ScaleToHaveSheet visible={fitting} ingredients={r.ingredients} onClose={() => setFitting(false)} onScale={(f, label) => { setFactor(f); setBecause(label); }} />
       <SubstituteSheet line={subLine} recipeTitle={r.title} ingredients={r.ingredients} onClose={() => setSubLine(null)} />
       <ShareSheet visible={sharing} onClose={() => setSharing(false)} onPick={share} hasHandwriting={r.photos.length > 0} withHandwriting={withHw} onToggleHandwriting={setWithHw} />
     </>
